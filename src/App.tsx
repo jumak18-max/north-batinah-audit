@@ -349,7 +349,7 @@ export default function App() {
   const [wilayatFilter, setWilayatFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [selectedCell, setSelectedCell] = useState<{ wilayat: string; institution: string; period: string; part?: string; category?: string } | null>(null);
-  const [commentTip, setCommentTip] = useState<string | null>(null);
+  const [commentTip, setCommentTip] = useState<{ key: string; title: string; comment: string; auditor: string; auditedAt: string; x: number; y: number } | null>(null);
   const [scoreInput, setScoreInput] = useState("");
   const [commentInput, setCommentInput] = useState("");
   const [auditorNameInput, setAuditorNameInput] = useState("");
@@ -1620,17 +1620,17 @@ export default function App() {
                               const isEditingCell = selectedCell && selectedCell.wilayat === v.wilayat && selectedCell.institution === v.institution && selectedCell.period === period && selectedCell.part !== "2";
                               const tipKey1 = `p1-${v.wilayat}-${v.institution}-${period}`;
                               return <td key={period} className={isEditingCell ? "editing-cell" : ""} style={{ ...(s ? scoreColor(s.score) : {}), position: "relative" }}>
-                                <div className="relative" onMouseEnter={() => { if (s?.comment) setCommentTip(tipKey1); }}>
+                                <div className="relative" onMouseEnter={(e) => { if (s?.comment) { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setCommentTip({ key: tipKey1, title: `${labelFor(v.wilayat, v.institution)} · ${period}`, comment: s.comment, auditor: s.auditorName || "—", auditedAt: s.auditedAt || "", x: r.left + r.width / 2, y: r.top }); } }}>
                                 <button
                                   type="button"
-                                  onClick={() => { if (s?.comment && commentTip !== tipKey1) { setCommentTip(tipKey1); return; } setCommentTip(null); openCell(v, period); }}
+                                  onClick={(e) => { if (s?.comment && commentTip?.key !== tipKey1) { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setCommentTip({ key: tipKey1, title: `${labelFor(v.wilayat, v.institution)} · ${period}`, comment: s.comment, auditor: s.auditorName || "—", auditedAt: s.auditedAt || "", x: r.left + r.width / 2, y: r.top }); return; } setCommentTip(null); openCell(v, period); }}
                                   className={`cellBtn ${s?.comment ? "hasComment" : ""}`}
                                   style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: 44, color: "inherit", fontWeight: 800 }}
                                   aria-label={`Edit ${labelFor(v.wilayat, v.institution)} ${period} score ${s?.score || "empty"}`}
                                 >
                                   {s ? s.score : "—"}{s?.comment ? " 💬" : ""}
                                 </button>
-                                {s?.comment && commentTip === tipKey1 && <div className="pointer-events-none absolute left-1/2 top-full z-50 mt-1 w-56 -translate-x-1/2 rounded-xl border bg-white p-3 text-left shadow-2xl" style={{ color: "#111" }}><div className="text-xs font-bold text-teal-700">Comment — {labelFor(v.wilayat, v.institution)} · {period}</div><p className="mt-1 text-sm font-normal leading-snug [overflow-wrap:anywhere]">{s.comment}</p><p className="mt-1 text-xs text-gray-500">By: {s.auditorName || "—"} · {s.auditedAt ? formatMuscat(s.auditedAt) : ""}</p><p className="mt-1 text-[11px] font-bold text-teal-700">Tap again to edit</p></div>}
+                                
                                 </div>
                               </td>;
                             })}
@@ -1694,17 +1694,17 @@ export default function App() {
                               const isEditingCell = selectedCell && selectedCell.wilayat === v.wilayat && selectedCell.institution === v.institution && selectedCell.period === period;
                               const tipKey2 = `p2-${v.wilayat}-${v.institution}-${block.start}-${block.end}`;
                               return <td key={idx} className={isEditingCell ? "editing-cell" : ""} style={{ ...(s ? scoreColor(s.score) : {}), position: "relative" }} colSpan={block.end - block.start + 1}>
-                                <div className="relative" onMouseEnter={() => { if (s?.comment) setCommentTip(tipKey2); }}>
+                                <div className="relative" onMouseEnter={(e) => { if (s?.comment) { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setCommentTip({ key: tipKey2, title: `${labelFor(v.wilayat, v.institution)} · ${blockLabel(block)}`, comment: s.comment, auditor: s.auditorName || "—", auditedAt: s.auditedAt || "", x: r.left + r.width / 2, y: r.top }); } }}>
                                 <button
                                   type="button"
-                                  onClick={() => { if (s?.comment && commentTip !== tipKey2) { setCommentTip(tipKey2); return; } setCommentTip(null); openCell(v, period, "2", category); }}
+                                  onClick={(e) => { if (s?.comment && commentTip?.key !== tipKey2) { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setCommentTip({ key: tipKey2, title: `${labelFor(v.wilayat, v.institution)} · ${blockLabel(block)}`, comment: s.comment, auditor: s.auditorName || "—", auditedAt: s.auditedAt || "", x: r.left + r.width / 2, y: r.top }); return; } setCommentTip(null); openCell(v, period, "2", category); }}
                                   className={`cellBtn ${s?.comment ? "hasComment" : ""}`}
                                   style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: 44, color: "inherit", fontWeight: 800 }}
                                   aria-label={`Edit ${labelFor(v.wilayat, v.institution)} ${blockLabel(block)} ${s?.score || "empty"}`}
                                 >
                                   {s ? s.score : "—"}{s?.comment ? " 💬" : ""}
                                 </button>
-                                {s?.comment && commentTip === tipKey2 && <div className="pointer-events-none absolute left-1/2 top-full z-50 mt-1 w-56 -translate-x-1/2 rounded-xl border bg-white p-3 text-left shadow-2xl" style={{ color: "#111" }}><div className="text-xs font-bold text-teal-700">Comment — {labelFor(v.wilayat, v.institution)} · {blockLabel(block)}</div><p className="mt-1 text-sm font-normal leading-snug [overflow-wrap:anywhere]">{s.comment}</p><p className="mt-1 text-xs text-gray-500">By: {s.auditorName || "—"} · {s.auditedAt ? formatMuscat(s.auditedAt) : ""}</p><p className="mt-1 text-[11px] font-bold text-teal-700">Tap again to edit</p></div>}
+                                
                                 </div>
                               </td>;
                             })}
@@ -1830,6 +1830,7 @@ export default function App() {
           </main>
         </>
       )}
+      {commentTip && <><div className="fixed inset-0 z-[9998]" onClick={() => setCommentTip(null)} /><div className="fixed z-[9999] w-60 rounded-lg border bg-white px-3 py-2 text-left shadow-2xl" style={{ left: Math.max(8, Math.min(commentTip.x - 30, window.innerWidth - 248)), top: Math.max(8, commentTip.y - 10), color: "#111" }} onClick={(e) => e.stopPropagation()}><div className="text-[13px] font-bold leading-snug [overflow-wrap:anywhere]">{commentTip.comment}</div><p className="mt-1.5 text-[11px] text-gray-600">By: {commentTip.auditor} · {commentTip.auditedAt ? formatMuscat(commentTip.auditedAt) : ""}</p><p className="mt-1 text-[11px] font-bold text-teal-700">Tap again to edit</p></div></>}
       {showHelp && <div className="fixed inset-0 z-[9999] overflow-y-auto bg-black/50 pt-[max(1rem,var(--safe-area-inset-top))] pb-6"><div className="min-h-full flex items-center justify-center px-3"><div className="w-full max-w-xl rounded-2xl bg-[var(--surface)] p-5 shadow-2xl"><div className="flex justify-between"><h2 className="text-lg font-black">How to use — Monthly plans, blocks &amp; Feedback + Supabase sync</h2><button onClick={() => setShowHelp(false)} aria-label="Close help"><X /></button></div><ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed"><li><strong>Header fixed:</strong> Green bar is now compact h-16 desktop (~64px), ~72px mobile stacked, not half page. Logo + title + role on same line desktop, compact stacked mobile.</li><li><strong>Secondary bars:</strong> Refresh + Live status in white bar, Part toggle + tabs in light gray bar, both below green header. Desktop shows tabs horizontal.</li><li><strong>Dashboard:</strong> grid grid-cols-1 lg:grid-cols-3 gap-4 — summary cards side-by-side on desktop.</li><li><strong>Audit Grid:</strong> Table scrolls horizontally on mobile (overflow-auto) but shows full on desktop. Main content starts right after header.</li><li><strong>Supabase sync:</strong> All saves upsert only the changed row to the shared audit_data table. Refresh re-fetches from the shared database and merges it — it never reloads the page and never logs you out.</li><li><strong>Mobile tap fix preserved:</strong> cell buttons with touch-action manipulation, fixed z-index 9999 dialog.</li></ol><button onClick={() => setShowHelp(false)} className="mt-4 w-full rounded-lg bg-[var(--teal)] py-2.5 font-bold text-white">Got it</button></div></div></div>}
     </div>
   );

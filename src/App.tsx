@@ -347,6 +347,7 @@ export default function App() {
   const [topic, setTopic] = useState(TOPICS[0]);
   const [planId, setPlanId] = useState("");
   const [wilayatFilter, setWilayatFilter] = useState("All");
+  const [institutionFilter, setInstitutionFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [selectedCell, setSelectedCell] = useState<{ wilayat: string; institution: string; period: string; part?: string; category?: string } | null>(null);
   const [isReadOnly, setIsReadOnly] = useState(false);
@@ -752,22 +753,39 @@ export default function App() {
   useEffect(() => { if (activeCompPlan && compPlanId !== activeCompPlan.id) setCompPlanId(activeCompPlan.id); }, [activeCompPlan]);
 
   const visibleWilayats = useMemo(() => { if (!user) return []; if (user.role !== "Wilayat") return wilayatFilter === "All" ? [...WILAYAT_ORDER] : [wilayatFilter]; return [user.wilayat]; }, [user, wilayatFilter]);
+  const part1InstitutionOptions = useMemo(() => {
+    const opts: string[] = [];
+    visibleWilayats.forEach(w => (effPart1[w] || []).forEach(inst => { const lbl = labelFor(w, inst); if (!opts.includes(lbl)) opts.push(lbl); }));
+    return opts.sort((a, b) => a.localeCompare(b));
+  }, [visibleWilayats, effPart1]);
   const visibleInstitutions = useMemo(() => {
     const list: { wilayat: string; institution: string }[] = [];
     visibleWilayats.forEach(w => (effPart1[w] || []).forEach(inst => {
-      if (search && !(`${w} ${labelFor(w, inst)}`).toLowerCase().includes(search.toLowerCase()) && !labelFor(w, inst).toLowerCase().includes(search.toLowerCase())) return;
-      list.push({ wilayat: w, institution: labelFor(w, inst) });
+      const lbl = labelFor(w, inst);
+      if (institutionFilter !== "All" && lbl !== institutionFilter) return;
+      if (search && !(`${w} ${lbl}`).toLowerCase().includes(search.toLowerCase()) && !lbl.toLowerCase().includes(search.toLowerCase())) return;
+      list.push({ wilayat: w, institution: lbl });
     }));
     return list;
-  }, [visibleWilayats, search, effPart1]);
+  }, [visibleWilayats, search, effPart1, institutionFilter]);
+  const part2InstitutionOptions = useMemo(() => {
+    const opts: string[] = [];
+    (effCompYear[category] || []).forEach(v => {
+      if (user?.role === "Wilayat" && v.wilayat !== user.wilayat) return;
+      if (user?.role !== "Wilayat" && wilayatFilter !== "All" && v.wilayat !== wilayatFilter) return;
+      const lbl = labelFor(v.wilayat, v.institution); if (!opts.includes(lbl)) opts.push(lbl);
+    });
+    return opts.sort((a, b) => a.localeCompare(b));
+  }, [category, user, wilayatFilter, effCompYear]);
   const visibleCompInstitutions = useMemo(() => {
     const all = effCompYear[category] || []; return all.filter(v => {
       if (user?.role === "Wilayat" && user && v.wilayat !== user.wilayat) return false;
       if (user?.role !== "Wilayat" && wilayatFilter !== "All" && v.wilayat !== wilayatFilter) return false;
+      if (institutionFilter !== "All" && labelFor(v.wilayat, v.institution) !== institutionFilter) return false;
       if (search && !(`${v.wilayat} ${labelFor(v.wilayat, v.institution)}`).toLowerCase().includes(search.toLowerCase()) && !labelFor(v.wilayat, v.institution).toLowerCase().includes(search.toLowerCase())) return false;
       return true;
     });
-  }, [category, user, wilayatFilter, search, effCompYear]);
+  }, [category, user, wilayatFilter, search, effCompYear, institutionFilter]);
 
   // V3: filter by topic, NOT planId — Saham and Admin can load different copies
   // of the same plan with different ids. Filtering by planId hid Saham scores from Admin.
@@ -1603,21 +1621,22 @@ export default function App() {
                 <div className="mb-3 flex flex-wrap gap-4 text-sm"><span><strong>{topic}</strong> · {activePlan ? `${activePlan.year} · Monthly · 12 months` : "No plan"}</span><span>Completion <strong>{gridStats.completion.toFixed(1)}%</strong></span><span>Audits <strong>{gridStats.count}</strong></span><span>Average <strong>{gridStats.avg ? gridStats.avg.toFixed(2) + "%" : "—"}</strong></span><span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-800">{dbLabel}</span></div>
                 {!activePlan ? <p className="text-sm text-[var(--muted)]">Select or create a plan to see the grid.</p> : <>
 
-                  <div className="mb-2 flex flex-wrap items-center gap-2">
-                    <label className="w-full text-sm font-bold sm:w-auto">Jump to institution<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search institution…" className="mt-1 w-full sm:w-[220px]" /></label>
-                    <button type="button" onClick={() => setSingleMonthView(!singleMonthView)} aria-pressed={singleMonthView} className={`rounded-full px-4 py-2 text-sm font-bold ${singleMonthView ? "bg-[var(--teal)] text-white" : "border bg-white"}`}>{singleMonthView ? "Single month view: ON" : "Single month view: OFF"}</button>
+                  <div className="mb-2 flex flex-wrap items-end gap-2">
+                    <label className="text-sm font-bold">Wilayat<select value={user?.role === "Wilayat" ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.role === "Wilayat"} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}><option value="All">All Wilayat</option>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
+                    <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}><option value="All">All Institutions</option>{part1InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
+                    <label className="text-sm font-bold">Search<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search institution…" className="mt-1 w-full sm:w-[200px]" style={{ minHeight: 44 }} /></label>
+                    {(wilayatFilter !== "All" || institutionFilter !== "All" || search) && <button type="button" onClick={() => { setWilayatFilter("All"); setInstitutionFilter("All"); setSearch(""); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ minHeight: 44 }}>Clear filters</button>}
                   </div>
-                  <div className="mb-2"><label className="text-xs font-bold uppercase text-[var(--muted)]">Month picker</label><div className="no-scrollbar mt-1 flex gap-1 overflow-x-auto pb-1" role="tablist" aria-label="Month picker">{MONTHS.map((m, mi) => <button key={m} type="button" onClick={() => { setMobileMonthIdx(mi); const el = gridRef.current?.querySelector(`[data-month="${m}"]`); if (gridRef.current && el) gridRef.current.scrollLeft = Math.max(0, (el as HTMLElement).offsetLeft - 180); }} aria-pressed={mobileMonthIdx === mi} className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-bold ${mobileMonthIdx === mi ? "bg-[var(--teal)] text-white" : "border bg-white"}`}>{m}</button>)}</div></div>
                   <p className="mb-2 text-sm font-semibold">← Swipe to see months on mobile → Desktop shows full table</p>
                   <div ref={gridRef} className="gridwrap">
                     <table className="excel">
-                      <thead><tr><th>Institution</th>{(singleMonthView ? [MONTHS[mobileMonthIdx]] : MONTHS).map(m => <th key={m} data-month={m}>{m}</th>)}</tr></thead>
+                      <thead><tr><th>Institution</th>{MONTHS.map(m => <th key={m} data-month={m}>{m}</th>)}</tr></thead>
                       <tbody>
                         {visibleInstitutions.map(v => {
                           const isEditingRow = selectedCell && selectedCell.wilayat === v.wilayat && selectedCell.institution === v.institution && selectedCell.part !== "2";
                           return <tr key={v.wilayat + v.institution} className={isEditingRow ? "editing-row" : ""}>
                             <td className="font-bold [overflow-wrap:anywhere]">{labelFor(v.wilayat, v.institution)}<span className="block text-xs font-normal text-[var(--muted)]">{v.wilayat}</span></td>
-                            {(singleMonthView ? [MONTHS[mobileMonthIdx]] : MONTHS).map(period => {
+                            {MONTHS.map(period => {
                               const s = findScore(v.wilayat, v.institution, period);
                               const isEditingCell = selectedCell && selectedCell.wilayat === v.wilayat && selectedCell.institution === v.institution && selectedCell.period === period && selectedCell.part !== "2";
                               const tipKey1 = `p1-${v.wilayat}-${v.institution}-${period}`;
@@ -1626,11 +1645,11 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => openCell(v, period)}
-                                  className={`cellBtn ${s?.comment ? "hasComment" : ""}`}
+                                  className={`cellBtn`}
                                   style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: 44, color: "inherit", fontWeight: 800 }}
                                   aria-label={`Edit ${labelFor(v.wilayat, v.institution)} ${period} score ${s?.score || "empty"}`}
                                 >
-                                  {s ? s.score : "—"}{s?.comment ? " 💬" : ""}
+                                  {s ? s.score : "—"}
                                 </button>
                                 
                                 </div>
@@ -1678,7 +1697,12 @@ export default function App() {
               {tab === "Audit Grid" && <section className="card p-3 sm:p-4">
                 <div className="mb-3 flex flex-wrap gap-4 text-sm"><span><strong>{category}</strong> · {activeCompPlan ? `${activeCompPlan.year} · Monthly · ${getBlocks(activeCompPlan).length} blocks` : "No plan"}</span><span>Completion <strong>{compGridStats.completion.toFixed(1)}%</strong></span><span>Audits <strong>{compGridStats.count}</strong></span><span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-800">{dbLabel}</span></div>
                 {!activeCompPlan ? <p className="text-sm text-[var(--muted)]">Select or create a plan to see the grid.</p> : <>
-
+                  <div className="mb-2 flex flex-wrap items-end gap-2">
+                    <label className="text-sm font-bold">Wilayat<select value={user?.role === "Wilayat" ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.role === "Wilayat"} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}><option value="All">All Wilayat</option>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
+                    <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}><option value="All">All Institutions</option>{part2InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
+                    <label className="text-sm font-bold">Search<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search institution…" className="mt-1 w-full sm:w-[200px]" style={{ minHeight: 44 }} /></label>
+                    {(wilayatFilter !== "All" || institutionFilter !== "All" || search) && <button type="button" onClick={() => { setWilayatFilter("All"); setInstitutionFilter("All"); setSearch(""); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ minHeight: 44 }}>Clear filters</button>}
+                  </div>
                   <div ref={gridRef} className="gridwrap">
                     <table className="excel">
                       <thead><tr><th>Institution / Procedure block</th>{activeCompPlan.periods.map((p, i) => <th key={i}>{p}<span className="block text-[10px] font-normal">{activeCompPlan.feedback?.[i] ? "Feedback" : displayProcedure(activeCompPlan.procedures?.[i])}</span></th>)}</tr></thead>
@@ -1700,11 +1724,11 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => openCell(v, period, "2", category)}
-                                  className={`cellBtn ${s?.comment ? "hasComment" : ""}`}
+                                  className={`cellBtn`}
                                   style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: 44, color: "inherit", fontWeight: 800 }}
                                   aria-label={`Edit ${labelFor(v.wilayat, v.institution)} ${blockLabel(block)} ${s?.score || "empty"}`}
                                 >
-                                  {s ? s.score : "—"}{s?.comment ? " 💬" : ""}
+                                  {s ? s.score : "—"}
                                 </button>
                                 
                                 </div>

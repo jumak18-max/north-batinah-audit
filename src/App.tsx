@@ -1627,11 +1627,10 @@ export default function App() {
                                   className={`cellBtn ${s?.comment ? "hasComment" : ""}`}
                                   style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: 44, color: "inherit", fontWeight: 800 }}
                                   aria-label={`Edit ${labelFor(v.wilayat, v.institution)} ${period} score ${s?.score || "empty"}`}
-                                  title={s?.comment ? s.comment : undefined}
                                 >
                                   {s ? s.score : "—"}{s?.comment ? " 💬" : ""}
                                 </button>
-                                {s?.comment && commentTip === tipKey1 && <div className="pointer-events-none absolute left-1/2 top-full z-50 mt-1 w-56 -translate-x-1/2 rounded-xl border bg-white p-3 text-left shadow-2xl" style={{ color: "#111" }}><div className="text-xs font-bold text-teal-700">Comment — {labelFor(v.wilayat, v.institution)} · {period}</div><p className="mt-1 text-sm font-normal leading-snug [overflow-wrap:anywhere]">{s.comment}</p><p className="mt-1 text-xs text-gray-500">By: {s.auditorName || "—"} · {s.auditedAt ? formatMuscat(s.auditedAt) : ""}</p><p className="mt-1 text-[11px] font-bold text-teal-700">Tap again to edit</p></div>}
+                                {s?.comment && commentTip === tipKey1 && <div className="fixed bottom-4 left-1/2 z-[9999] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 rounded-2xl border bg-white p-4 text-left shadow-2xl" style={{ color: "#111" }} onClick={(e) => e.stopPropagation()}><div className="flex items-start justify-between gap-2"><div className="text-xs font-bold text-teal-700">Comment — {labelFor(v.wilayat, v.institution)} · {period}</div><button type="button" onClick={() => setCommentTip(null)} className="rounded-full bg-black/5 px-2 py-0.5 text-xs font-bold">✕</button></div><p className="mt-2 text-sm font-normal leading-snug [overflow-wrap:anywhere]">{s.comment}</p><p className="mt-2 text-xs text-gray-500">By: {s.auditorName || "—"} · {s.auditedAt ? formatMuscat(s.auditedAt) : ""}</p><p className="mt-2 text-[11px] font-bold text-teal-700">Tap the cell again to edit • Tap ✕ to close</p></div>}
                                 </div>
                               </td>;
                             })}
@@ -1702,11 +1701,10 @@ export default function App() {
                                   className={`cellBtn ${s?.comment ? "hasComment" : ""}`}
                                   style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: 44, color: "inherit", fontWeight: 800 }}
                                   aria-label={`Edit ${labelFor(v.wilayat, v.institution)} ${blockLabel(block)} ${s?.score || "empty"}`}
-                                  title={s?.comment ? s.comment : undefined}
                                 >
                                   {s ? s.score : "—"}{s?.comment ? " 💬" : ""}
                                 </button>
-                                {s?.comment && commentTip === tipKey2 && <div className="pointer-events-none absolute left-1/2 top-full z-50 mt-1 w-56 -translate-x-1/2 rounded-xl border bg-white p-3 text-left shadow-2xl" style={{ color: "#111" }}><div className="text-xs font-bold text-teal-700">Comment — {labelFor(v.wilayat, v.institution)} · {blockLabel(block)}</div><p className="mt-1 text-sm font-normal leading-snug [overflow-wrap:anywhere]">{s.comment}</p><p className="mt-1 text-xs text-gray-500">By: {s.auditorName || "—"} · {s.auditedAt ? formatMuscat(s.auditedAt) : ""}</p><p className="mt-1 text-[11px] font-bold text-teal-700">Tap again to edit</p></div>}
+                                {s?.comment && commentTip === tipKey2 && <div className="fixed bottom-4 left-1/2 z-[9999] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 rounded-2xl border bg-white p-4 text-left shadow-2xl" style={{ color: "#111" }} onClick={(e) => e.stopPropagation()}><div className="flex items-start justify-between gap-2"><div className="text-xs font-bold text-teal-700">Comment — {labelFor(v.wilayat, v.institution)} · {blockLabel(block)}</div><button type="button" onClick={() => setCommentTip(null)} className="rounded-full bg-black/5 px-2 py-0.5 text-xs font-bold">✕</button></div><p className="mt-2 text-sm font-normal leading-snug [overflow-wrap:anywhere]">{s.comment}</p><p className="mt-2 text-xs text-gray-500">By: {s.auditorName || "—"} · {s.auditedAt ? formatMuscat(s.auditedAt) : ""}</p><p className="mt-2 text-[11px] font-bold text-teal-700">Tap the cell again to edit • Tap ✕ to close</p></div>}
                                 </div>
                               </td>;
                             })}

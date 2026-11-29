@@ -349,6 +349,7 @@ export default function App() {
   const [wilayatFilter, setWilayatFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [selectedCell, setSelectedCell] = useState<{ wilayat: string; institution: string; period: string; part?: string; category?: string } | null>(null);
+  const [commentTip, setCommentTip] = useState<string | null>(null);
   const [scoreInput, setScoreInput] = useState("");
   const [commentInput, setCommentInput] = useState("");
   const [auditorNameInput, setAuditorNameInput] = useState("");
@@ -1617,16 +1618,21 @@ export default function App() {
                             {(singleMonthView ? [MONTHS[mobileMonthIdx]] : MONTHS).map(period => {
                               const s = findScore(v.wilayat, v.institution, period);
                               const isEditingCell = selectedCell && selectedCell.wilayat === v.wilayat && selectedCell.institution === v.institution && selectedCell.period === period && selectedCell.part !== "2";
-                              return <td key={period} className={isEditingCell ? "editing-cell" : ""} style={s ? scoreColor(s.score) : {}}>
+                              const tipKey1 = `p1-${v.wilayat}-${v.institution}-${period}`;
+                              return <td key={period} className={isEditingCell ? "editing-cell" : ""} style={{ ...(s ? scoreColor(s.score) : {}), position: "relative" }}>
+                                <div className="relative" onMouseEnter={() => { if (s?.comment) setCommentTip(tipKey1); }} onMouseLeave={() => setCommentTip(c => c === tipKey1 ? null : c)}>
                                 <button
                                   type="button"
-                                  onClick={() => openCell(v, period)}
+                                  onClick={() => { if (s?.comment && commentTip !== tipKey1) { setCommentTip(tipKey1); return; } setCommentTip(null); openCell(v, period); }}
                                   className={`cellBtn ${s?.comment ? "hasComment" : ""}`}
                                   style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: 44, color: "inherit", fontWeight: 800 }}
                                   aria-label={`Edit ${labelFor(v.wilayat, v.institution)} ${period} score ${s?.score || "empty"}`}
+                                  title={s?.comment ? s.comment : undefined}
                                 >
-                                  {s ? s.score : "—"}
+                                  {s ? s.score : "—"}{s?.comment ? " 💬" : ""}
                                 </button>
+                                {s?.comment && commentTip === tipKey1 && <div className="pointer-events-none absolute left-1/2 top-full z-50 mt-1 w-56 -translate-x-1/2 rounded-xl border bg-white p-3 text-left shadow-2xl" style={{ color: "#111" }}><div className="text-xs font-bold text-teal-700">Comment — {labelFor(v.wilayat, v.institution)} · {period}</div><p className="mt-1 text-sm font-normal leading-snug [overflow-wrap:anywhere]">{s.comment}</p><p className="mt-1 text-xs text-gray-500">By: {s.auditorName || "—"} · {s.auditedAt ? formatMuscat(s.auditedAt) : ""}</p><p className="mt-1 text-[11px] font-bold text-teal-700">Tap again to edit</p></div>}
+                                </div>
                               </td>;
                             })}
                           </tr>;
@@ -1687,16 +1693,21 @@ export default function App() {
                               if (idx !== block.start) return null; // colSpan on the start cell already covers this month — rendering another <td> here shifted every later column (Apr-May looked covered in Jan, Jun-Jul looked blocked, Feedback appeared outside the table)
                               const s = findBlockScore(v.wilayat, v.institution, block);
                               const isEditingCell = selectedCell && selectedCell.wilayat === v.wilayat && selectedCell.institution === v.institution && selectedCell.period === period;
-                              return <td key={idx} className={isEditingCell ? "editing-cell" : ""} style={s ? scoreColor(s.score) : {}} colSpan={block.end - block.start + 1}>
+                              const tipKey2 = `p2-${v.wilayat}-${v.institution}-${block.start}-${block.end}`;
+                              return <td key={idx} className={isEditingCell ? "editing-cell" : ""} style={{ ...(s ? scoreColor(s.score) : {}), position: "relative" }} colSpan={block.end - block.start + 1}>
+                                <div className="relative" onMouseEnter={() => { if (s?.comment) setCommentTip(tipKey2); }} onMouseLeave={() => setCommentTip(c => c === tipKey2 ? null : c)}>
                                 <button
                                   type="button"
-                                  onClick={() => openCell(v, period, "2", category)}
+                                  onClick={() => { if (s?.comment && commentTip !== tipKey2) { setCommentTip(tipKey2); return; } setCommentTip(null); openCell(v, period, "2", category); }}
                                   className={`cellBtn ${s?.comment ? "hasComment" : ""}`}
                                   style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: 44, color: "inherit", fontWeight: 800 }}
                                   aria-label={`Edit ${labelFor(v.wilayat, v.institution)} ${blockLabel(block)} ${s?.score || "empty"}`}
+                                  title={s?.comment ? s.comment : undefined}
                                 >
-                                  {s ? s.score : "—"}
+                                  {s ? s.score : "—"}{s?.comment ? " 💬" : ""}
                                 </button>
+                                {s?.comment && commentTip === tipKey2 && <div className="pointer-events-none absolute left-1/2 top-full z-50 mt-1 w-56 -translate-x-1/2 rounded-xl border bg-white p-3 text-left shadow-2xl" style={{ color: "#111" }}><div className="text-xs font-bold text-teal-700">Comment — {labelFor(v.wilayat, v.institution)} · {blockLabel(block)}</div><p className="mt-1 text-sm font-normal leading-snug [overflow-wrap:anywhere]">{s.comment}</p><p className="mt-1 text-xs text-gray-500">By: {s.auditorName || "—"} · {s.auditedAt ? formatMuscat(s.auditedAt) : ""}</p><p className="mt-1 text-[11px] font-bold text-teal-700">Tap again to edit</p></div>}
+                                </div>
                               </td>;
                             })}
                           </tr>;

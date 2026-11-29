@@ -349,7 +349,7 @@ export default function App() {
   const [wilayatFilter, setWilayatFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [selectedCell, setSelectedCell] = useState<{ wilayat: string; institution: string; period: string; part?: string; category?: string } | null>(null);
-  const [commentTip, setCommentTip] = useState<string | null>(null);
+  const [commentTip, setCommentTip] = useState<{ key: string; title: string; comment: string; auditor: string; auditedAt: string } | null>(null);
   const [scoreInput, setScoreInput] = useState("");
   const [commentInput, setCommentInput] = useState("");
   const [auditorNameInput, setAuditorNameInput] = useState("");
@@ -1620,17 +1620,17 @@ export default function App() {
                               const isEditingCell = selectedCell && selectedCell.wilayat === v.wilayat && selectedCell.institution === v.institution && selectedCell.period === period && selectedCell.part !== "2";
                               const tipKey1 = `p1-${v.wilayat}-${v.institution}-${period}`;
                               return <td key={period} className={isEditingCell ? "editing-cell" : ""} style={{ ...(s ? scoreColor(s.score) : {}), position: "relative" }}>
-                                <div className="relative" onMouseEnter={() => { if (s?.comment) setCommentTip(tipKey1); }} onMouseLeave={() => setCommentTip(c => c === tipKey1 ? null : c)}>
+                                <div className="relative" onMouseEnter={() => { if (s?.comment) setCommentTip({ key: tipKey1, title: `${labelFor(v.wilayat, v.institution)} · ${period}`, comment: s.comment, auditor: s.auditorName || "—", auditedAt: s.auditedAt || "" }); }} onMouseLeave={() => setCommentTip(c => c?.key === tipKey1 ? null : c)}>
                                 <button
                                   type="button"
-                                  onClick={() => { if (s?.comment && commentTip !== tipKey1) { setCommentTip(tipKey1); return; } setCommentTip(null); openCell(v, period); }}
+                                  onClick={() => { if (s?.comment && commentTip?.key !== tipKey1) { setCommentTip({ key: tipKey1, title: `${labelFor(v.wilayat, v.institution)} · ${period}`, comment: s.comment, auditor: s.auditorName || "—", auditedAt: s.auditedAt || "" }); return; } setCommentTip(null); openCell(v, period); }}
                                   className={`cellBtn ${s?.comment ? "hasComment" : ""}`}
                                   style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: 44, color: "inherit", fontWeight: 800 }}
                                   aria-label={`Edit ${labelFor(v.wilayat, v.institution)} ${period} score ${s?.score || "empty"}`}
                                 >
                                   {s ? s.score : "—"}{s?.comment ? " 💬" : ""}
                                 </button>
-                                {s?.comment && commentTip === tipKey1 && <div className="fixed bottom-4 left-1/2 z-[9999] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 rounded-2xl border bg-white p-4 text-left shadow-2xl" style={{ color: "#111" }} onClick={(e) => e.stopPropagation()}><div className="flex items-start justify-between gap-2"><div className="text-xs font-bold text-teal-700">Comment — {labelFor(v.wilayat, v.institution)} · {period}</div><button type="button" onClick={() => setCommentTip(null)} className="rounded-full bg-black/5 px-2 py-0.5 text-xs font-bold">✕</button></div><p className="mt-2 text-sm font-normal leading-snug [overflow-wrap:anywhere]">{s.comment}</p><p className="mt-2 text-xs text-gray-500">By: {s.auditorName || "—"} · {s.auditedAt ? formatMuscat(s.auditedAt) : ""}</p><p className="mt-2 text-[11px] font-bold text-teal-700">Tap the cell again to edit • Tap ✕ to close</p></div>}
+                                
                                 </div>
                               </td>;
                             })}
@@ -1694,17 +1694,17 @@ export default function App() {
                               const isEditingCell = selectedCell && selectedCell.wilayat === v.wilayat && selectedCell.institution === v.institution && selectedCell.period === period;
                               const tipKey2 = `p2-${v.wilayat}-${v.institution}-${block.start}-${block.end}`;
                               return <td key={idx} className={isEditingCell ? "editing-cell" : ""} style={{ ...(s ? scoreColor(s.score) : {}), position: "relative" }} colSpan={block.end - block.start + 1}>
-                                <div className="relative" onMouseEnter={() => { if (s?.comment) setCommentTip(tipKey2); }} onMouseLeave={() => setCommentTip(c => c === tipKey2 ? null : c)}>
+                                <div className="relative" onMouseEnter={() => { if (s?.comment) setCommentTip({ key: tipKey2, title: `${labelFor(v.wilayat, v.institution)} · ${blockLabel(block)}`, comment: s.comment, auditor: s.auditorName || "—", auditedAt: s.auditedAt || "" }); }} onMouseLeave={() => setCommentTip(c => c?.key === tipKey2 ? null : c)}>
                                 <button
                                   type="button"
-                                  onClick={() => { if (s?.comment && commentTip !== tipKey2) { setCommentTip(tipKey2); return; } setCommentTip(null); openCell(v, period, "2", category); }}
+                                  onClick={() => { if (s?.comment && commentTip?.key !== tipKey2) { setCommentTip({ key: tipKey2, title: `${labelFor(v.wilayat, v.institution)} · ${blockLabel(block)}`, comment: s.comment, auditor: s.auditorName || "—", auditedAt: s.auditedAt || "" }); return; } setCommentTip(null); openCell(v, period, "2", category); }}
                                   className={`cellBtn ${s?.comment ? "hasComment" : ""}`}
                                   style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: 44, color: "inherit", fontWeight: 800 }}
                                   aria-label={`Edit ${labelFor(v.wilayat, v.institution)} ${blockLabel(block)} ${s?.score || "empty"}`}
                                 >
                                   {s ? s.score : "—"}{s?.comment ? " 💬" : ""}
                                 </button>
-                                {s?.comment && commentTip === tipKey2 && <div className="fixed bottom-4 left-1/2 z-[9999] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 rounded-2xl border bg-white p-4 text-left shadow-2xl" style={{ color: "#111" }} onClick={(e) => e.stopPropagation()}><div className="flex items-start justify-between gap-2"><div className="text-xs font-bold text-teal-700">Comment — {labelFor(v.wilayat, v.institution)} · {blockLabel(block)}</div><button type="button" onClick={() => setCommentTip(null)} className="rounded-full bg-black/5 px-2 py-0.5 text-xs font-bold">✕</button></div><p className="mt-2 text-sm font-normal leading-snug [overflow-wrap:anywhere]">{s.comment}</p><p className="mt-2 text-xs text-gray-500">By: {s.auditorName || "—"} · {s.auditedAt ? formatMuscat(s.auditedAt) : ""}</p><p className="mt-2 text-[11px] font-bold text-teal-700">Tap the cell again to edit • Tap ✕ to close</p></div>}
+                                
                                 </div>
                               </td>;
                             })}
@@ -1827,6 +1827,7 @@ export default function App() {
             )}
 
             
+          {commentTip && <div className="fixed inset-0 z-[9999] flex items-end justify-center bg-black/30 p-3 sm:items-center" onClick={() => setCommentTip(null)}><div className="w-full max-w-lg rounded-2xl bg-white p-4 shadow-2xl" style={{ color: "#111" }} onClick={(e) => e.stopPropagation()}><div className="flex items-start justify-between gap-2"><div><div className="text-xs font-bold text-teal-700">Comment — {commentTip.title}</div><p className="mt-2 text-[15px] leading-snug [overflow-wrap:anywhere]">{commentTip.comment}</p><p className="mt-2 text-xs text-gray-500">By: {commentTip.auditor} · {commentTip.auditedAt ? formatMuscat(commentTip.auditedAt) : ""}</p><p className="mt-2 text-[11px] font-bold text-teal-700">Tap cell again to edit • Tap outside or ✕ to close</p></div><button type="button" onClick={() => setCommentTip(null)} className="shrink-0 rounded-full bg-black/5 px-2.5 py-1 text-sm font-bold">✕</button></div></div></div>}
           </main>
         </>
       )}

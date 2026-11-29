@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { BarChart3, ClipboardCheck, Download, LogOut, MessageSquare, Search, Settings2, Users, HelpCircle, X, CheckCircle2, Eye, EyeOff, Trash2, RefreshCw } from "lucide-react";
+import { BarChart3, ClipboardCheck, Download, LogOut, MessageSquare, Search, Settings2, Users, HelpCircle, X, CheckCircle2, Eye, EyeOff, Trash2, RefreshCw, Pencil } from "lucide-react";
 import mohLogo from "../assets/de5a2654c982994c-MOH_Logo.png";
 // MOH logo embedded as base64: the .doc export used to pass the Vite URL (/assets/...) which Word cannot open, so it showed a broken-image box.
 // This is the same logo bytes as the last accepted 2028 .doc, which displayed correctly.
@@ -349,7 +349,7 @@ export default function App() {
   const [wilayatFilter, setWilayatFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [selectedCell, setSelectedCell] = useState<{ wilayat: string; institution: string; period: string; part?: string; category?: string } | null>(null);
-  const [commentTip, setCommentTip] = useState<{ key: string; title: string; comment: string; auditor: string; auditedAt: string; x: number; y: number } | null>(null);
+  const [isReadOnly, setIsReadOnly] = useState(false);
   const [scoreInput, setScoreInput] = useState("");
   const [commentInput, setCommentInput] = useState("");
   const [auditorNameInput, setAuditorNameInput] = useState("");
@@ -884,21 +884,23 @@ export default function App() {
 
   function openCell(v: { wilayat: string; institution: string }, period: string, partOverride?: string, catOverride?: string) {
     if (!user) return;
-    // 9 - Deactivated plan: Wilayat can view but cannot edit. Admin/Master can still edit.
-    if (user.role === "Wilayat") {
-      if (partOverride === "2" && activeCompPlan && !activeCompPlan.active) { setLiveToast("This Competency plan is deactivated — view only. Ask Admin to activate it to edit."); return; }
-      if (partOverride !== "2" && activePlan && !activePlan.active) { setLiveToast("This Part 1 plan is deactivated — view only. Ask Admin to activate it to edit."); return; }
-    }
     if (partOverride === "2") {
       const _fIdx = MONTHS.indexOf(period);
       if (_fIdx >= 0 && activeCompPlan?.feedback?.[_fIdx]) { setLiveToast("This month is Obtaining Feedback — it cannot receive a score."); return; }
       const ex = findCompScore(v.wilayat, v.institution, period);
+      const deactivated = user.role === "Wilayat" && activeCompPlan && !activeCompPlan.active;
       setSelectedCell({ wilayat: v.wilayat, institution: v.institution, period, part: "2", category: catOverride || category });
-      setScoreInput(ex ? ex.score : ""); setCommentInput(ex ? ex.comment : ""); setAuditorNameInput(ex?.auditorName || auditorProfiles.find(p => p.username === user.username)?.lastName || ""); setSaveMsg(""); return;
+      setScoreInput(ex ? ex.score : ""); setCommentInput(ex ? ex.comment : ""); setAuditorNameInput(ex?.auditorName || auditorProfiles.find(p => p.username === user.username)?.lastName || ""); setSaveMsg("");
+      setIsReadOnly(!!ex || !!deactivated);
+      if (deactivated && !ex) setLiveToast("This Competency plan is deactivated — view only.");
+      return;
     }
     const ex = findScore(v.wilayat, v.institution, period);
+    const deactivated1 = user.role === "Wilayat" && activePlan && !activePlan.active;
     setSelectedCell({ wilayat: v.wilayat, institution: v.institution, period, part: "1" });
     setScoreInput(ex ? ex.score : ""); setCommentInput(ex ? ex.comment : ""); setAuditorNameInput(ex?.auditorName || auditorProfiles.find(p => p.username === user.username)?.lastName || ""); setSaveMsg("");
+    setIsReadOnly(!!ex || !!deactivated1);
+    if (deactivated1 && !ex) setLiveToast("This Part 1 plan is deactivated — view only.");
   }
 
   const isMaster = user?.role === "Master";
@@ -1620,10 +1622,10 @@ export default function App() {
                               const isEditingCell = selectedCell && selectedCell.wilayat === v.wilayat && selectedCell.institution === v.institution && selectedCell.period === period && selectedCell.part !== "2";
                               const tipKey1 = `p1-${v.wilayat}-${v.institution}-${period}`;
                               return <td key={period} className={isEditingCell ? "editing-cell" : ""} style={{ ...(s ? scoreColor(s.score) : {}), position: "relative" }}>
-                                <div className="relative" onMouseEnter={(e) => { if (s?.comment) { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setCommentTip({ key: tipKey1, title: `${labelFor(v.wilayat, v.institution)} · ${period}`, comment: s.comment, auditor: s.auditorName || "—", auditedAt: s.auditedAt || "", x: r.left + r.width / 2, y: r.top }); } }}>
+                                <div className="relative" >
                                 <button
                                   type="button"
-                                  onClick={(e) => { if (s?.comment && commentTip?.key !== tipKey1) { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setCommentTip({ key: tipKey1, title: `${labelFor(v.wilayat, v.institution)} · ${period}`, comment: s.comment, auditor: s.auditorName || "—", auditedAt: s.auditedAt || "", x: r.left + r.width / 2, y: r.top }); return; } setCommentTip(null); openCell(v, period); }}
+                                  onClick={() => openCell(v, period)}
                                   className={`cellBtn ${s?.comment ? "hasComment" : ""}`}
                                   style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: 44, color: "inherit", fontWeight: 800 }}
                                   aria-label={`Edit ${labelFor(v.wilayat, v.institution)} ${period} score ${s?.score || "empty"}`}
@@ -1694,10 +1696,10 @@ export default function App() {
                               const isEditingCell = selectedCell && selectedCell.wilayat === v.wilayat && selectedCell.institution === v.institution && selectedCell.period === period;
                               const tipKey2 = `p2-${v.wilayat}-${v.institution}-${block.start}-${block.end}`;
                               return <td key={idx} className={isEditingCell ? "editing-cell" : ""} style={{ ...(s ? scoreColor(s.score) : {}), position: "relative" }} colSpan={block.end - block.start + 1}>
-                                <div className="relative" onMouseEnter={(e) => { if (s?.comment) { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setCommentTip({ key: tipKey2, title: `${labelFor(v.wilayat, v.institution)} · ${blockLabel(block)}`, comment: s.comment, auditor: s.auditorName || "—", auditedAt: s.auditedAt || "", x: r.left + r.width / 2, y: r.top }); } }}>
+                                <div className="relative" >
                                 <button
                                   type="button"
-                                  onClick={(e) => { if (s?.comment && commentTip?.key !== tipKey2) { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setCommentTip({ key: tipKey2, title: `${labelFor(v.wilayat, v.institution)} · ${blockLabel(block)}`, comment: s.comment, auditor: s.auditorName || "—", auditedAt: s.auditedAt || "", x: r.left + r.width / 2, y: r.top }); return; } setCommentTip(null); openCell(v, period, "2", category); }}
+                                  onClick={() => openCell(v, period, "2", category)}
                                   className={`cellBtn ${s?.comment ? "hasComment" : ""}`}
                                   style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: 44, color: "inherit", fontWeight: 800 }}
                                   aria-label={`Edit ${labelFor(v.wilayat, v.institution)} ${blockLabel(block)} ${s?.score || "empty"}`}
@@ -1776,8 +1778,9 @@ export default function App() {
                         <p className="text-sm font-bold [overflow-wrap:anywhere]">{selectedCell.part === "2" ? `${selectedCell.category || category} • ${displayProcedure(activeCompPlan?.procedures?.[MONTH_INDEX[selectedCell.period] ?? -1]) || "—"}` : `Part 1 • ${topic}`}</p>
                         <p className="text-sm font-bold [overflow-wrap:anywhere]">{selectedCell.part === "2" ? `${activeCompPlan?.year ?? ""} • ${(() => { const _b = blockForMonth(activeCompPlan, MONTH_INDEX[selectedCell.period] ?? -1); return _b ? blockLabel(_b) : selectedCell.period; })()}` : `${activePlan?.year ?? ""} • ${selectedCell.period}`}</p>
                       </div>
-                      <button type="button" onClick={() => setSelectedCell(null)} aria-label="Close score dialog" className="rounded-full border p-1" style={{ minHeight: 44, minWidth: 44, touchAction: 'manipulation', cursor: 'pointer' }}><X size={18} /></button>
+                      <button type="button" onClick={() => { setSelectedCell(null); setIsReadOnly(false); }} aria-label="Close score dialog" className="rounded-full border p-1" style={{ minHeight: 44, minWidth: 44, touchAction: 'manipulation', cursor: 'pointer' }}><X size={18} /></button>
                     </div>
+                    {isReadOnly && <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[13px] font-bold text-amber-800">Read mode — viewing saved audit. Tap <span className="underline">Edit audit</span> to change it, or Exit to close.</div>}
                     <div className="mt-4 space-y-3">
                       <label className="block text-sm font-bold">Score <span className="text-red-600">* Mandatory</span> (0-100 or NA)
                         <input
@@ -1786,6 +1789,8 @@ export default function App() {
                           autoCapitalize="characters"
                           autoCorrect="off"
                           value={scoreInput}
+                          disabled={isReadOnly}
+                          readOnly={isReadOnly}
                           onChange={e => setScoreInput(e.target.value)}
                           placeholder="e.g. 95 or NA"
                           autoComplete="off"
@@ -1797,6 +1802,8 @@ export default function App() {
                       <label className="block text-sm font-bold">Your Name / Auditor Name <span className="text-red-600">* Mandatory</span>
                         <input
                           value={auditorNameInput}
+                          disabled={isReadOnly}
+                          readOnly={isReadOnly}
                           onChange={e => setAuditorNameInput(e.target.value)}
                           placeholder="e.g. Juma Al Marzouqi"
                           className={`mt-1 w-full ${!isNameValid(auditorNameInput) && auditorNameInput !== "" ? "border-red-500" : ""}`}
@@ -1805,21 +1812,17 @@ export default function App() {
                         <span className="mt-1 block text-[11px] text-[var(--muted)]">Mandatory — will be shown as Audited by</span>
                       </label>
                       <label className="block text-sm font-bold">Comment <span className="text-[var(--muted)]">(Optional)</span>
-                        <textarea value={commentInput} onChange={e => setCommentInput(e.target.value)} rows={3} placeholder="Add a comment for this audit... (optional)" className="mt-1 w-full" style={{ fontSize: 16, minHeight: 80 }} />
+                        <textarea value={commentInput} disabled={isReadOnly} readOnly={isReadOnly} onChange={e => setCommentInput(e.target.value)} rows={3} placeholder="Add a comment for this audit... (optional)" className="mt-1 w-full" style={{ fontSize: 16, minHeight: 80 }} />
                       </label>
                     </div>
                     <div className="mt-4 flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={saveCell}
-                        disabled={busy || !isScoreValid(scoreInput) || !isNameValid(auditorNameInput)}
-                        className="rounded-lg bg-[var(--teal)] px-5 py-3 text-sm font-black text-white disabled:opacity-50"
-                        style={{ minHeight: 48, touchAction: 'manipulation', cursor: 'pointer' }}
-                      >
-                        <CheckCircle2 className="mr-1 inline" size={16} />{busy ? "Saving…" : "Save audit"}
-                      </button>
-                      <button type="button" onClick={() => setSelectedCell(null)} disabled={busy} className="rounded-lg border px-4 py-3 font-bold" style={{ minHeight: 48, touchAction: 'manipulation', cursor: 'pointer' }}>Cancel</button>
-                      <button type="button" onClick={deleteScore} disabled={busy} className="rounded-lg border border-red-300 px-3 py-3 font-bold text-red-700" style={{ minHeight: 48, touchAction: 'manipulation' }}><Trash2 className="mr-1 inline" size={16} />Remove</button>
+                      {isReadOnly ? (
+                        <button type="button" onClick={() => setIsReadOnly(false)} disabled={busy} className="rounded-lg bg-[var(--teal)] px-5 py-3 text-sm font-black text-white disabled:opacity-50" style={{ minHeight: 48, touchAction: 'manipulation', cursor: 'pointer' }}><Pencil className="mr-1 inline" size={16} />Edit audit</button>
+                      ) : (
+                        <button type="button" onClick={saveCell} disabled={busy || !isScoreValid(scoreInput) || !isNameValid(auditorNameInput)} className="rounded-lg bg-[var(--teal)] px-5 py-3 text-sm font-black text-white disabled:opacity-50" style={{ minHeight: 48, touchAction: 'manipulation', cursor: 'pointer' }}><CheckCircle2 className="mr-1 inline" size={16} />{busy ? "Saving…" : "Save audit"}</button>
+                      )}
+                      <button type="button" onClick={() => { setSelectedCell(null); setIsReadOnly(false); }} disabled={busy} className="rounded-lg border px-4 py-3 font-bold" style={{ minHeight: 48, touchAction: 'manipulation', cursor: 'pointer' }}>{isReadOnly ? "Exit" : "Cancel"}</button>
+                      {!isReadOnly && <button type="button" onClick={deleteScore} disabled={busy} className="rounded-lg border border-red-300 px-3 py-3 font-bold text-red-700" style={{ minHeight: 48, touchAction: 'manipulation' }}><Trash2 className="mr-1 inline" size={16} />Remove</button>}
                     </div>
                   </div>
                 </div>
@@ -1830,7 +1833,6 @@ export default function App() {
           </main>
         </>
       )}
-      {commentTip && <><div className="fixed inset-0 z-[9998]" onClick={() => setCommentTip(null)} /><div className="fixed z-[9999] w-60 rounded-lg border bg-white px-3 py-2 text-left shadow-2xl" style={{ left: Math.max(8, Math.min(commentTip.x - 30, window.innerWidth - 248)), top: Math.max(8, commentTip.y - 10), color: "#111" }} onClick={(e) => e.stopPropagation()}><div className="text-[13px] font-bold leading-snug [overflow-wrap:anywhere]">{commentTip.comment}</div><p className="mt-1.5 text-[11px] text-gray-600">By: {commentTip.auditor} · {commentTip.auditedAt ? formatMuscat(commentTip.auditedAt) : ""}</p><p className="mt-1 text-[11px] font-bold text-teal-700">Tap again to edit</p></div></>}
       {showHelp && <div className="fixed inset-0 z-[9999] overflow-y-auto bg-black/50 pt-[max(1rem,var(--safe-area-inset-top))] pb-6"><div className="min-h-full flex items-center justify-center px-3"><div className="w-full max-w-xl rounded-2xl bg-[var(--surface)] p-5 shadow-2xl"><div className="flex justify-between"><h2 className="text-lg font-black">How to use — Monthly plans, blocks &amp; Feedback + Supabase sync</h2><button onClick={() => setShowHelp(false)} aria-label="Close help"><X /></button></div><ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed"><li><strong>Header fixed:</strong> Green bar is now compact h-16 desktop (~64px), ~72px mobile stacked, not half page. Logo + title + role on same line desktop, compact stacked mobile.</li><li><strong>Secondary bars:</strong> Refresh + Live status in white bar, Part toggle + tabs in light gray bar, both below green header. Desktop shows tabs horizontal.</li><li><strong>Dashboard:</strong> grid grid-cols-1 lg:grid-cols-3 gap-4 — summary cards side-by-side on desktop.</li><li><strong>Audit Grid:</strong> Table scrolls horizontally on mobile (overflow-auto) but shows full on desktop. Main content starts right after header.</li><li><strong>Supabase sync:</strong> All saves upsert only the changed row to the shared audit_data table. Refresh re-fetches from the shared database and merges it — it never reloads the page and never logs you out.</li><li><strong>Mobile tap fix preserved:</strong> cell buttons with touch-action manipulation, fixed z-index 9999 dialog.</li></ol><button onClick={() => setShowHelp(false)} className="mt-4 w-full rounded-lg bg-[var(--teal)] py-2.5 font-bold text-white">Got it</button></div></div></div>}
     </div>
   );

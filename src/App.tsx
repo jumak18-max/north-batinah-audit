@@ -1620,7 +1620,7 @@ export default function App() {
                               const isEditingCell = selectedCell && selectedCell.wilayat === v.wilayat && selectedCell.institution === v.institution && selectedCell.period === period && selectedCell.part !== "2";
                               const tipKey1 = `p1-${v.wilayat}-${v.institution}-${period}`;
                               return <td key={period} className={isEditingCell ? "editing-cell" : ""} style={{ ...(s ? scoreColor(s.score) : {}), position: "relative" }}>
-                                <div className="relative" onMouseEnter={() => { if (s?.comment) setCommentTip({ key: tipKey1, title: `${labelFor(v.wilayat, v.institution)} · ${period}`, comment: s.comment, auditor: s.auditorName || "—", auditedAt: s.auditedAt || "" }); }} onMouseLeave={() => setCommentTip(c => c?.key === tipKey1 ? null : c)}>
+                                <div className="relative" onMouseEnter={() => { if (s?.comment) setCommentTip({ key: tipKey1, title: `${labelFor(v.wilayat, v.institution)} · ${period}`, comment: s.comment, auditor: s.auditorName || "—", auditedAt: s.auditedAt || "" }); }}>
                                 <button
                                   type="button"
                                   onClick={() => { if (s?.comment && commentTip?.key !== tipKey1) { setCommentTip({ key: tipKey1, title: `${labelFor(v.wilayat, v.institution)} · ${period}`, comment: s.comment, auditor: s.auditorName || "—", auditedAt: s.auditedAt || "" }); return; } setCommentTip(null); openCell(v, period); }}
@@ -1694,7 +1694,7 @@ export default function App() {
                               const isEditingCell = selectedCell && selectedCell.wilayat === v.wilayat && selectedCell.institution === v.institution && selectedCell.period === period;
                               const tipKey2 = `p2-${v.wilayat}-${v.institution}-${block.start}-${block.end}`;
                               return <td key={idx} className={isEditingCell ? "editing-cell" : ""} style={{ ...(s ? scoreColor(s.score) : {}), position: "relative" }} colSpan={block.end - block.start + 1}>
-                                <div className="relative" onMouseEnter={() => { if (s?.comment) setCommentTip({ key: tipKey2, title: `${labelFor(v.wilayat, v.institution)} · ${blockLabel(block)}`, comment: s.comment, auditor: s.auditorName || "—", auditedAt: s.auditedAt || "" }); }} onMouseLeave={() => setCommentTip(c => c?.key === tipKey2 ? null : c)}>
+                                <div className="relative" onMouseEnter={() => { if (s?.comment) setCommentTip({ key: tipKey2, title: `${labelFor(v.wilayat, v.institution)} · ${blockLabel(block)}`, comment: s.comment, auditor: s.auditorName || "—", auditedAt: s.auditedAt || "" }); }}>
                                 <button
                                   type="button"
                                   onClick={() => { if (s?.comment && commentTip?.key !== tipKey2) { setCommentTip({ key: tipKey2, title: `${labelFor(v.wilayat, v.institution)} · ${blockLabel(block)}`, comment: s.comment, auditor: s.auditorName || "—", auditedAt: s.auditedAt || "" }); return; } setCommentTip(null); openCell(v, period, "2", category); }}

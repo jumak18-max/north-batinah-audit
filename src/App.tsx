@@ -1627,7 +1627,7 @@ export default function App() {
                     <label className="text-sm font-bold">Search<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search institution…" className="mt-1 w-full sm:w-[200px]" style={{ minHeight: 44 }} /></label>
                     {(wilayatFilter !== "All" || institutionFilter !== "All" || search) && <button type="button" onClick={() => { setWilayatFilter("All"); setInstitutionFilter("All"); setSearch(""); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ minHeight: 44 }}>Clear filters</button>}
                   </div>
-                  <p className="mb-2 text-sm font-semibold">Brought to you by: Juma Al Marzouqi</p>
+                  <p className="mb-2 text-sm font-semibold" style={{ color: 'blue' }}>Brought to you by: Juma Al Marzouqi</p>
                   <div ref={gridRef} className="gridwrap">
                     <table className="excel">
                       <thead><tr><th>Institution</th>{MONTHS.map(m => <th key={m} data-month={m}>{m}</th>)}</tr></thead>
@@ -1703,7 +1703,7 @@ export default function App() {
                     <label className="text-sm font-bold">Search<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search institution…" className="mt-1 w-full sm:w-[200px]" style={{ minHeight: 44 }} /></label>
                     {(wilayatFilter !== "All" || institutionFilter !== "All" || search) && <button type="button" onClick={() => { setWilayatFilter("All"); setInstitutionFilter("All"); setSearch(""); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ minHeight: 44 }}>Clear filters</button>}
                   </div>
-                  <p className="mb-2 text-sm font-semibold">Brought to you by: Juma Al Marzouqi</p>
+                  <p className="mb-2 text-sm font-semibold" style={{ color: 'blue' }}>Brought to you by: Juma Al Marzouqi</p>
                   <div ref={gridRef} className="gridwrap">
                     <table className="excel">
                       <thead><tr><th>Institution / Procedure block</th>{activeCompPlan.periods.map((p, i) => <th key={i}>{p}<span className="block text-[10px] font-normal">{activeCompPlan.feedback?.[i] ? "Feedback" : displayProcedure(activeCompPlan.procedures?.[i])}</span></th>)}</tr></thead>

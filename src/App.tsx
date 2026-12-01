@@ -72,6 +72,9 @@ function getBlocks(plan: CompPlan | undefined | null): Block[] {
   return blocks;
 }
 function blockLabel(b: Block) { return b.start === b.end ? MONTHS[b.start] : `${MONTHS[b.start]}-${MONTHS[b.end]}`; }
+type HeaderBlock = { start: number; end: number; procedure: string | null; feedback: boolean; skipped: boolean };
+function getHeaderBlocks(plan: CompPlan | undefined | null): HeaderBlock[] { if (!plan) return []; const out: HeaderBlock[] = []; let i = 0; while (i < 12) { if (plan.feedback?.[i]) { out.push({ start: i, end: i, procedure: null, feedback: true, skipped: false }); i++; continue; } const proc = plan.procedures?.[i]; if (!proc) { out.push({ start: i, end: i, procedure: null, feedback: false, skipped: true }); i++; continue; } let j = i; while (j + 1 < 12 && !plan.feedback?.[j + 1] && plan.procedures?.[j + 1] === proc) { j++; } out.push({ start: i, end: j, procedure: proc, feedback: false, skipped: false }); i = j + 1; } return out; }
+function headerBlockLabel(h: HeaderBlock) { return h.start === h.end ? MONTHS[h.start] : `${MONTHS[h.start]}-${MONTHS[h.end]}`; }
 function blockForMonth(plan: CompPlan | undefined | null, monthIdx: number): Block | undefined { return getBlocks(plan).find(b => b.months.includes(monthIdx)); }
 function formatMuscat(iso?: string): string {
   if (!iso) return "—";
@@ -1634,7 +1637,6 @@ export default function App() {
                     {(wilayatFilter !== "All" || institutionFilter !== "All" || search) && <button type="button" onClick={() => { setWilayatFilter("All"); setInstitutionFilter("All"); setSearch(""); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ minHeight: 44 }}>Clear filters</button>}
                   </div>
                   <p className="mb-2 text-sm font-semibold" style={{ color: 'blue' }}>Brought to you by: Juma Al Marzouqi</p>
-                  <p className="mb-2 text-sm font-semibold">← Swipe left to see all {activePlan ? `${(activePlan.periods || []).length} blocks` : "months"} on iPhone →</p>
                   <div ref={gridRef} className="gridwrap" style={{ overflowX: "auto", WebkitOverflowScrolling: "touch", border: "1px solid var(--line)", borderRadius: 12 }}>
                     <table className="excel" style={{ minWidth: (activePlan?.periods?.length || 12) <= 2 ? 360 : (activePlan?.periods?.length || 12) <= 4 ? 520 : (activePlan?.periods?.length || 12) <= 6 ? 640 : 900, width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
                       <thead><tr><th style={{ position: "sticky", left: 0, zIndex: 3, background: "#f8fafc", minWidth: 118, maxWidth: 148, width: 130, textAlign: "left", padding: "10px 8px", borderRight: "1px solid var(--line)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Institution</th>{(activePlan?.periods || MONTHS).map(m => <th key={m} data-month={m} style={{ minWidth: m.includes("-") ? 82 : 64, whiteSpace: "nowrap", padding: "10px 6px", textAlign: "center", background: "#f1f5f9" }}>{m}</th>)}</tr></thead>
@@ -1713,35 +1715,25 @@ export default function App() {
                     {(wilayatFilter !== "All" || institutionFilter !== "All" || search) && <button type="button" onClick={() => { setWilayatFilter("All"); setInstitutionFilter("All"); setSearch(""); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ minHeight: 44 }}>Clear filters</button>}
                   </div>
                   <p className="mb-2 text-sm font-semibold" style={{ color: 'blue' }}>Brought to you by: Juma Al Marzouqi</p>
-                  <div ref={gridRef} className="gridwrap">
-                    <table className="excel">
-                      <thead><tr><th>Institution / Procedure block</th>{activeCompPlan.periods.map((p, i) => <th key={i}>{p}<span className="block text-[10px] font-normal">{activeCompPlan.feedback?.[i] ? "Feedback" : displayProcedure(activeCompPlan.procedures?.[i])}</span></th>)}</tr></thead>
+                  <div ref={gridRef} className="gridwrap" style={{ overflowX: "auto", WebkitOverflowScrolling: "touch", border: "1px solid var(--line)", borderRadius: 12 }}>
+                    <table className="excel" style={{ minWidth: 520, width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
+                      <thead><tr><th style={{ position: "sticky", left: 0, zIndex: 3, background: "#f8fafc", minWidth: 118, maxWidth: 148, width: 130, textAlign: "left", padding: "10px 8px", borderRight: "1px solid var(--line)" }}>Institution / Procedure block</th>{getHeaderBlocks(activeCompPlan).map(h => <th key={h.start} colSpan={h.end - h.start + 1} style={{ minWidth: h.end - h.start + 1 > 1 ? 110 : 76, whiteSpace: "normal", padding: "10px 6px", textAlign: "center", background: h.feedback ? "#ede9fe" : "#f1f5f9" }}>{headerBlockLabel(h)}<span className="block text-[10px] font-normal" style={{ marginTop: 2, lineHeight: 1.2 }}>{h.feedback ? "Obtaining Feedback" : h.skipped ? "Skipped" : displayProcedure(h.procedure)}</span></th>)}</tr></thead>
                       <tbody>
                         {visibleCompInstitutions.map(v => {
                           const isEditingRow = selectedCell && selectedCell.wilayat === v.wilayat && selectedCell.institution === v.institution && selectedCell.part === "2";
                           return <tr key={v.wilayat + v.institution} className={isEditingRow ? "editing-row" : ""}>
-                            <td className="font-bold [overflow-wrap:anywhere]">{labelFor(v.wilayat, v.institution)}<span className="block text-xs font-normal text-[var(--muted)]">{v.wilayat}</span></td>
-                            {activeCompPlan.periods.map((period, idx) => {
-                              if (activeCompPlan.feedback?.[idx]) return <td key={idx} style={{ background: "#ede9fe" }} title="Obtaining Feedback"><span className="text-xs font-bold">Obtaining Feedback</span></td>;
-                              if (!activeCompPlan.procedures?.[idx]) return <td key={idx}></td>;
-                              const block = blockForMonth(activeCompPlan, idx); if (!block) return <td key={idx}></td>;
-                              if (idx !== block.start) return null; // colSpan on the start cell already covers this month — rendering another <td> here shifted every later column (Apr-May looked covered in Jan, Jun-Jul looked blocked, Feedback appeared outside the table)
+                            <td style={{ position: "sticky", left: 0, zIndex: 2, background: isEditingRow ? "#fefce8" : "white", minWidth: 118, maxWidth: 148, width: 130, fontWeight: 700, borderRight: "1px solid var(--line)", padding: "8px", lineHeight: 1.2, overflowWrap: "anywhere" }}><span style={{ display: "block", fontSize: 13, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{labelFor(v.wilayat, v.institution)}</span><span className="block text-xs font-normal text-[var(--muted)]" style={{ fontSize: 11 }}>{v.wilayat}</span></td>
+                            {getHeaderBlocks(activeCompPlan).map(h => {
+                              if (h.feedback) return <td key={h.start} style={{ background: "#ede9fe", textAlign: "center", padding: "8px 4px" }}><span className="text-xs font-bold">Obtaining Feedback</span></td>;
+                              if (h.skipped) return <td key={h.start} style={{ background: "#f8fafc", textAlign: "center" }}></td>;
+                              const block = blockForMonth(activeCompPlan, h.start); if (!block) return <td key={h.start}></td>;
                               const s = findBlockScore(v.wilayat, v.institution, block);
+                              const period = MONTHS[h.start];
                               const isEditingCell = selectedCell && selectedCell.wilayat === v.wilayat && selectedCell.institution === v.institution && selectedCell.period === period;
-                              const tipKey2 = `p2-${v.wilayat}-${v.institution}-${block.start}-${block.end}`;
-                              return <td key={idx} className={isEditingCell ? "editing-cell" : ""} style={{ ...(s ? scoreColor(s.score) : {}), position: "relative" }} colSpan={block.end - block.start + 1}>
-                                <div className="relative" >
-                                <button
-                                  type="button"
-                                  onClick={() => openCell(v, period, "2", category)}
-                                  className={`cellBtn`}
-                                  style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: 44, color: "inherit", fontWeight: 800 }}
-                                  aria-label={`Edit ${labelFor(v.wilayat, v.institution)} ${blockLabel(block)} ${s?.score || "empty"}`}
-                                >
+                              return <td key={h.start} className={isEditingCell ? "editing-cell" : ""} style={{ ...(s ? scoreColor(s.score) : {}), position: "relative", textAlign: "center", padding: 0 }} colSpan={h.end - h.start + 1}>
+                                <button type="button" onClick={() => openCell(v, period, "2", category)} className={`cellBtn`} style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: 44, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "inherit", fontWeight: 800, padding: "8px 4px" }} aria-label={`Edit ${labelFor(v.wilayat, v.institution)} ${headerBlockLabel(h)} ${s?.score || "empty"}`}>
                                   {s ? s.score : "—"}
                                 </button>
-                                
-                                </div>
                               </td>;
                             })}
                           </tr>;

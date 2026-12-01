@@ -21,14 +21,15 @@ const DEFAULT_USERS: User[] = [
 const WILAYAT_ORDER = ["Suhar", "Saham", "Suwaiq", "Khaboorah", "Shinas", "Liwa"];
 const INSTITUTIONS: Record<string, string[]> = {
   Suhar: ["Suhar EHC", "Al Uwaynat HC", "Falaj Al Qbail HC", "Multaqa HC", "Suhar MFC", "Traif HC", "Wadi Ahin HC", "Wadi Heebi Hospital", "Suhar RMC"],
-  Saham: ["Saham Hospital", "Saham Polyclinic", "Hafeet HC", "Ghuwaisah HC", "Wadi Bani Omar HC", "Saham RMC"],
-  Suwaiq: ["Suwaiq Hospital", "Suwaiq EHC", "Bidaya HC", "Khadhra HC", "Mashaiq HC", "Shireesa HC", "Tharmad HC", "Wadi Al Jahawer HC", "Suwaiq RMC"],
+  Saham: ["Saham Hospital", "Saham EHC", "Hafeet HC", "Ghuwaisah HC", "Wadi Bani Omar HC", "Saham RMC"],
+  Suwaiq: ["Suwaiq EHC", "Bidaya HC", "Khadhra HC", "Mashaiq HC", "Shireesa HC", "Tharmad HC", "Wadi Al Jahawer HC", "Suwaiq RMC"],
   Khaboorah: ["Khaboorah EHC", "Qasbia HC", "Wadi Hawasna Hospital", "Wadi Sarrami Hospital", "Wadi Shafan HC"],
   Shinas: ["Shinas EHC", "Abu Baqra HC", "Shinas Labour Room", "Shinas RMC"],
   Liwa: ["Liwa HC", "Nabr HC", "Rahab HC"],
 };
 const TOPICS = ["Crash Cart", "Narcotics & Psychotropics", "Escorting Patients", "Death"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function periodsForFrequency(freq: string): string[] { if (freq === "Every 2 months") return MONTHS.filter((_, i) => i % 2 === 0); if (freq === "Every 3 months") return MONTHS.filter((_, i) => i % 3 === 0); if (freq === "Every 4 months") return MONTHS.filter((_, i) => i % 4 === 0); if (freq === "Every 6 months") return MONTHS.filter((_, i) => i % 6 === 0); return [...MONTHS]; }
 const MONTH_INDEX: Record<string, number> = {};
 MONTHS.forEach((m, i) => { MONTH_INDEX[m] = i; MONTH_INDEX[m.toLowerCase()] = i; });
 const CATEGORIES = ["General Nursing", "Renal Medicine Center", "Labour Rooms"] as const;
@@ -36,6 +37,7 @@ const CATEGORIES = ["General Nursing", "Renal Medicine Center", "Labour Rooms"] 
 function cleanInstitutionName(raw: string, wilayat?: string): string {
   let s = (raw || "").trim(); let changed = true;
   while (changed) { changed = false; const idx = s.indexOf("_"); if (idx > 0) { const prefix = s.slice(0, idx).trim(); const isWilayat = wilayat ? prefix.toLowerCase() === wilayat.toLowerCase() : WILAYAT_ORDER.some(w => w.toLowerCase() === prefix.toLowerCase()); if (isWilayat) { s = s.slice(idx + 1).trim(); changed = true; } } }
+  if (s === "Saham Polyclinic") s = "Saham EHC";
   return s;
 }
 type HistoryEntry = { score: string; comment: string; auditorName: string; auditedAt: string; };
@@ -363,7 +365,7 @@ export default function App() {
   const [pwdMsg, setPwdMsg] = useState("");
   const [category, setCategory] = useState<string>(CATEGORIES[0]);
   const [compPlanId, setCompPlanId] = useState("");
-  const [newPlan, setNewPlan] = useState({ topic: TOPICS[0], year: 2027 });
+  const [newPlan, setNewPlan] = useState({ topic: TOPICS[0], year: 2027, frequency: "Monthly" });
   const [newCompPlan, setNewCompPlan] = useState({ category: CATEGORIES[0] as string, year: 2027, procedures: Array(12).fill(null) as (string | null)[], feedback: Array(12).fill(false) as boolean[] });
   const [compProcSearch, setCompProcSearch] = useState<(string | undefined)[]>(Array(12).fill(undefined as any));
   const [openProcIdx, setOpenProcIdx] = useState<number | null>(null);
@@ -424,6 +426,8 @@ export default function App() {
     const map = new Map<string, EffInst>();
     const setEntry = (wilayat: string, institution: string, assignments: string[], source?: Partial<EffInst>) => {
       const clean = cleanInstitutionName(institution, wilayat);
+      const lc = clean.toLowerCase();
+      if (lc.includes("suwaiq") && lc.includes("hospital")) return; // deleted institution — never show
       const key = `${wilayat}||${clean.toLowerCase()}`;
       const existing = map.get(key);
       if (existing) {
@@ -435,9 +439,9 @@ export default function App() {
     };
     Object.entries(INSTITUTIONS).forEach(([w, list]) => list.forEach(inst => setEntry(w, inst, ["Part 1"])));
     const COMP_INSTITUTIONS_RAW: Record<string, string[]> = {
-      "General Nursing": ["Khaboorah_Khaboorah EHC", "Khaboorah_Qasbia HC", "Khaboorah_Wadi Hawasna Hospital", "Khaboorah_Wadi Sarrami Hospital", "Khaboorah_Wadi Shafan HC", "Liwa_Liwa HC", "Liwa_Nabr HC", "Liwa_Rahab HC", "Saham_Saham Hospital", "Saham_Saham Polyclinic", "Saham_Ghuwaisah HC", "Saham_Hafeet HC", "Saham_Wadi Bani Omar HC", "Shinas_Abu Baqra HC", "Shinas_Shinas EHC", "Suhar_Al Uwaynat HC", "Suhar_Falaj Al Qbail HC", "Suhar_Multaqa HC", "Suhar_Suhar EHC", "Suhar_Suhar MFC", "Suhar_Traif HC", "Suhar_Wadi Ahin HC", "Suhar_Wadi Heebi Hospital", "Suwaiq_Suwaiq Hospital", "Suwaiq_Bidaya HC", "Suwaiq_Khadhra HC", "Suwaiq_Mashaiq HC", "Suwaiq_Shireesa HC", "Suwaiq_Suwaiq EHC", "Suwaiq_Tharmad HC", "Suwaiq_Wadi Al Jahawer HC"],
+      "General Nursing": ["Khaboorah_Khaboorah EHC", "Khaboorah_Qasbia HC", "Khaboorah_Wadi Hawasna Hospital", "Khaboorah_Wadi Sarrami Hospital", "Khaboorah_Wadi Shafan HC", "Liwa_Liwa HC", "Liwa_Nabr HC", "Liwa_Rahab HC", "Saham_Saham Hospital", "Saham_Saham EHC", "Saham_Ghuwaisah HC", "Saham_Hafeet HC", "Saham_Wadi Bani Omar HC", "Shinas_Abu Baqra HC", "Shinas_Shinas EHC", "Suhar_Al Uwaynat HC", "Suhar_Falaj Al Qbail HC", "Suhar_Multaqa HC", "Suhar_Suhar EHC", "Suhar_Suhar MFC", "Suhar_Traif HC", "Suhar_Wadi Ahin HC", "Suhar_Wadi Heebi Hospital", "Suwaiq_Bidaya HC", "Suwaiq_Khadhra HC", "Suwaiq_Mashaiq HC", "Suwaiq_Shireesa HC", "Suwaiq_Suwaiq EHC", "Suwaiq_Tharmad HC", "Suwaiq_Wadi Al Jahawer HC"],
       "Renal Medicine Center": ["Suhar_Suhar RMC", "Saham_Saham RMC", "Suwaiq_Suwaiq RMC", "Shinas_Shinas RMC"],
-      "Labour Rooms": ["Saham_Saham Hospital", "Shinas_Shinas Labour Room", "Suwaiq_Suwaiq Hospital"],
+      "Labour Rooms": ["Saham_Saham Hospital", "Shinas_Shinas Labour Room"],
     };
     Object.entries(COMP_INSTITUTIONS_RAW).forEach(([cat, list]) => list.forEach(s => { const i = s.indexOf("_"); setEntry(s.slice(0, i), s.slice(i + 1), [cat]); }));
     instOverrides.forEach(rec => {
@@ -465,7 +469,7 @@ export default function App() {
       else if (rec.kind === "add") { map.set(rec.name.toLowerCase(), { name: rec.name }); }
       else if (rec.kind === "edit") { map.delete((rec.originalName || rec.name).toLowerCase()); map.set(rec.name.toLowerCase(), { name: rec.name }); }
     });
-    return [...map.values()].map(v => v.name);
+    return [...map.values()].map(v => v.name).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
   }, [procOverrides]);
   const displayProcedure = (proc: string | null | undefined): string => { if (!proc) return "— Skipped —"; const exists = effectiveProcedures.some(p => p.toLowerCase() === proc.toLowerCase()); return exists ? proc : "(Removed procedure)"; };
 
@@ -504,9 +508,10 @@ export default function App() {
         }
         if (id.includes("institution_assignments_")) {
           const wil = d.wilayat; let inst = d.institution; const yr = d.year;
-          // Legacy rename: Saham Hospital LR -> Saham Hospital, Suwaiq Hospital LR -> Suwaiq Hospital, Shinas RDC -> Shinas RMC
+          // Legacy rename: Saham Hospital LR -> Saham Hospital, Shinas RDC -> Shinas RMC; deleted institution removed
           if (inst === "Saham Hospital LR") inst = "Saham Hospital";
-          if (inst === "Suwaiq Hospital LR") inst = "Suwaiq Hospital";
+          const li = (inst || "").toLowerCase();
+          if (li.includes("suwaiq") && li.includes("hospital")) inst = ""; // removed — deleted institution
           if (inst === "Shinas RMC") inst = "Shinas RMC";
           if (wil && inst && yr) {
             const k = `${wil}||${inst}||${yr}`;
@@ -1263,7 +1268,7 @@ export default function App() {
   async function createPlan(e: React.FormEvent) {
     e.preventDefault(); setBusy(true);
     try {
-      const value = { topic: newPlan.topic, year: newPlan.year, frequency: "Monthly", periods: [...MONTHS], active: true };
+      const value = { topic: newPlan.topic, year: newPlan.year, frequency: newPlan.frequency || "Monthly", periods: periodsForFrequency(newPlan.frequency || "Monthly"), active: true };
       const newId = `plan-${Date.now()}`;
       const newP: Plan = { id: newId, ...value };
       const key = `${value.topic}||${value.year}`;
@@ -1561,14 +1566,14 @@ export default function App() {
               <section>
                 <h2 className="text-xl font-black">Control Panel</h2>
                 <p className="mt-1 text-sm text-[var(--muted)]">Same panel in Part 1 and Part 2. Passwords, institutions, and procedures are saved in the shared database (audit_data) and apply immediately. {dbLabel}</p>
-                <div className="mt-4 card p-4"><h3 className="font-extrabold">Assignments by Year — Link Category to Year Plan</h3><p className="mt-1 text-sm text-[var(--muted)]">Variable by year, not permanent. If no plan for Labour Rooms / RMC in a year, assign those institutions to General Nursing for that year. Saham & Suwaiq: General Nursing only in 2027, General + Labour Rooms in 2028. Shinas Labour Room can move between categories.</p>
-                  <div className="mt-3 flex flex-wrap gap-3 items-end"><label className="text-sm font-bold">Year<select value={assignYear} onChange={e => setAssignYear(Number(e.target.value))} className="mt-1 w-24">{[2027,2028,2029,2030,2031,2032,2033,2034,2035,2036,2037,2038,2039,2040].map(y => <option key={y} value={y}>{y}</option>)}</select></label><span className="text-xs text-[var(--muted)]">Showing {assignYear} assignments. Tick = appears in that category grid for {assignYear} plan.</span><button type="button" disabled={busy} onClick={async () => { setBusy(true); setInstMsg(`Saving all ${effInstList.length} institutions for ${assignYear}...`); try { const promises = effInstList.map(e => { const k = `${e.wilayat}||${e.institution}||${assignYear}`; const cur = yearAssignments[k] !== undefined ? yearAssignments[k] : e.assignments; const assignId = `audit_institution_assignments_${e.wilayat.replace(/\s+/g,'_')}_${e.institution.replace(/\s+/g,'_')}_${assignYear}`; return syncSaveFirst(assignId, { id: assignId, wilayat: e.wilayat, institution: e.institution, year: String(assignYear), assignments: cur }); }); await Promise.all(promises); setInstMsg(`Saved all ${effInstList.length} institutions for ${assignYear} at ${new Date().toLocaleTimeString()} — Saham & Suwaiq & Shinas Labour Room assignments linked to ${assignYear} plan.`); } catch (err:any) { setInstMsg(`Save failed: ${err.message}`); } setBusy(false); }} className="rounded-lg bg-[var(--teal)] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Save All for {assignYear}</button></div>
+                <div className="mt-4 card p-4"><h3 className="font-extrabold">Assignments by Year — Link Category to Year Plan</h3><p className="mt-1 text-sm text-[var(--muted)]">Variable by year, not permanent. If no plan for Labour Rooms / RMC in a year, assign those institutions to General Nursing for that year. Saham: General Nursing only in 2027, General + Labour Rooms in 2028. Shinas Labour Room can move between categories.</p>
+                  <div className="mt-3 flex flex-wrap gap-3 items-end"><label className="text-sm font-bold">Year<select value={assignYear} onChange={e => setAssignYear(Number(e.target.value))} className="mt-1 w-24">{[2027,2028,2029,2030,2031,2032,2033,2034,2035,2036,2037,2038,2039,2040].map(y => <option key={y} value={y}>{y}</option>)}</select></label><span className="text-xs text-[var(--muted)]">Showing {assignYear} assignments. Tick = appears in that category grid for {assignYear} plan.</span><button type="button" disabled={busy} onClick={async () => { setBusy(true); setInstMsg(`Saving all ${effInstList.length} institutions for ${assignYear}...`); try { const promises = effInstList.map(e => { const k = `${e.wilayat}||${e.institution}||${assignYear}`; const cur = yearAssignments[k] !== undefined ? yearAssignments[k] : e.assignments; const assignId = `audit_institution_assignments_${e.wilayat.replace(/\s+/g,'_')}_${e.institution.replace(/\s+/g,'_')}_${assignYear}`; return syncSaveFirst(assignId, { id: assignId, wilayat: e.wilayat, institution: e.institution, year: String(assignYear), assignments: cur }); }); await Promise.all(promises); setInstMsg(`Saved all ${effInstList.length} institutions for ${assignYear} at ${new Date().toLocaleTimeString()} — Saham & Shinas Labour Room assignments linked to ${assignYear} plan.`); } catch (err:any) { setInstMsg(`Save failed: ${err.message}`); } setBusy(false); }} className="rounded-lg bg-[var(--teal)] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Save All for {assignYear}</button></div>
                   {instMsg && instMsg.includes(String(assignYear)) && <p className="mt-2 rounded bg-[var(--surface2)] p-2 text-sm font-bold text-[var(--teal)]">{instMsg}</p>}
                   <div className="mt-3 max-h-[420px] overflow-auto space-y-2">{effInstList.map(e => {
                     const k = `${e.wilayat}||${e.institution}||${assignYear}`;
                     const cur = yearAssignments[k] !== undefined ? yearAssignments[k] : e.assignments;
                     const isCustom = k in yearAssignments;
-                    return <div key={k} className="rounded-lg border p-2"><div className="flex justify-between"><span className="text-sm font-bold">{e.institution} <span className="text-xs font-normal text-[var(--muted)]">· {e.wilayat} {isCustom ? "· Year-specific" : "· Permanent"}</span></span></div><div className="mt-2 flex flex-wrap gap-2">{["Part 1","General Nursing","Renal Medicine Center","Labour Rooms"].map(cat => <label key={cat} className="flex items-center gap-1 text-xs font-semibold"><input type="checkbox" checked={cur.includes(cat)} onChange={() => { const nxt = cur.includes(cat) ? cur.filter(c => c !== cat) : [...cur, cat]; setYearAssignments(p => ({ ...p, [k]: nxt })); }} className="w-auto" /> {cat}</label>)}</div></div>;
+                    return <div key={k} className="rounded-lg border p-2"><div className="flex justify-between"><span className="text-sm font-bold">{e.institution} <span className="text-xs font-normal text-[var(--muted)]">· {e.wilayat} {isCustom ? "· Year-specific" : "· Permanent"}</span></span></div><div className="mt-2 flex flex-wrap gap-2">{["Part 1","General Nursing","Renal Medicine Center","Labour Rooms"].map(cat => <label key={cat} className="flex items-center gap-1 text-xs font-semibold"><input type="checkbox" checked={cur.includes(cat)} onChange={async () => { const nxt = cur.includes(cat) ? cur.filter(c => c !== cat) : [...cur, cat]; setYearAssignments(p => ({ ...p, [k]: nxt })); lastSaveAtRef.current = Date.now(); setInstMsg(`Saving ${e.institution} for ${assignYear}…`); try { const assignId = `audit_institution_assignments_${e.wilayat.replace(/\s+/g,'_')}_${e.institution.replace(/\s+/g,'_')}_${assignYear}`; await syncSaveFirst(assignId, { id: assignId, wilayat: e.wilayat, institution: e.institution, year: String(assignYear), assignments: nxt }); setInstMsg(`Saved ${e.institution} for ${assignYear} at ${new Date().toLocaleTimeString()} — ${nxt.join(", ") || "no category"}`); } catch (err:any) { setInstMsg(`Save failed: ${err.message}`); } }} className="w-auto" /> {cat}</label>)}</div></div>;
                   })}</div>
                 </div>
                 <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -1594,7 +1599,7 @@ export default function App() {
               <section className="card mb-4 p-3 sm:p-4">
                 <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
                   <div><label className="text-xs font-bold uppercase text-[var(--muted)]">Topic</label><div className="mt-1 flex flex-wrap gap-1">{TOPICS.map(t => <button key={t} onClick={() => { setTopic(t); setPlanId(""); }} className={`rounded-full px-3 py-1.5 text-sm font-bold ${topic === t ? "bg-[var(--teal)] text-white" : "border border-[var(--line)]"}`}>{t}</button>)}</div></div>
-                  <div><label className="text-sm font-bold">Plan<select value={planId} onChange={e => setPlanId(e.target.value)} className="mt-1 w-full" style={{ minHeight: 44 }}><option value="">No plan for this topic</option>{plans.filter(p => p.topic === topic).map(p => <option key={p.id} value={p.id}>{p.year} · Monthly · 12 months{p.active ? " · Active" : ""}</option>)}</select></label></div>
+                  <div><label className="text-sm font-bold">Plan<select value={planId} onChange={e => setPlanId(e.target.value)} className="mt-1 w-full" style={{ minHeight: 44 }}><option value="">No plan for this topic</option>{plans.filter(p => p.topic === topic).map(p => <option key={p.id} value={p.id}>{p.year} · {p.frequency || "Monthly"} · {(p.periods || []).length} months{p.active ? " · Active" : ""}</option>)}</select></label></div>
                   <div className="flex flex-wrap items-end gap-2">
                     
                     <div className="flex gap-2"><button onClick={exportCSV} disabled={!activePlan} className="rounded-lg bg-[var(--blue)] px-3 py-2 text-sm font-bold text-white disabled:opacity-50"><Download className="mr-1 inline" size={16} />CSV</button></div>
@@ -1618,7 +1623,7 @@ export default function App() {
               </div>}
 
               {tab === "Audit Grid" && <section className="card p-3 sm:p-4">
-                <div className="mb-3 flex flex-wrap gap-4 text-sm"><span><strong>{topic}</strong> · {activePlan ? `${activePlan.year} · Monthly · 12 months` : "No plan"}</span><span>Completion <strong>{gridStats.completion.toFixed(1)}%</strong></span><span>Audits <strong>{gridStats.count}</strong></span><span>Average <strong>{gridStats.avg ? gridStats.avg.toFixed(2) + "%" : "—"}</strong></span><span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-800">{dbLabel}</span></div>
+                <div className="mb-3 flex flex-wrap gap-4 text-sm"><span><strong>{topic}</strong> · {activePlan ? `${activePlan.year} · ${activePlan.frequency || "Monthly"} · ${(activePlan.periods || []).length} months` : "No plan"}</span><span>Completion <strong>{gridStats.completion.toFixed(1)}%</strong></span><span>Audits <strong>{gridStats.count}</strong></span><span>Average <strong>{gridStats.avg ? gridStats.avg.toFixed(2) + "%" : "—"}</strong></span><span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-800">{dbLabel}</span></div>
                 {!activePlan ? <p className="text-sm text-[var(--muted)]">Select or create a plan to see the grid.</p> : <>
 
                   <div className="mb-2 flex flex-wrap items-end gap-2">
@@ -1630,13 +1635,13 @@ export default function App() {
                   <p className="mb-2 text-sm font-semibold" style={{ color: 'blue' }}>Brought to you by: Juma Al Marzouqi</p>
                   <div ref={gridRef} className="gridwrap">
                     <table className="excel">
-                      <thead><tr><th>Institution</th>{MONTHS.map(m => <th key={m} data-month={m}>{m}</th>)}</tr></thead>
+                      <thead><tr><th>Institution</th>{(activePlan?.periods || MONTHS).map(m => <th key={m} data-month={m}>{m}</th>)}</tr></thead>
                       <tbody>
                         {visibleInstitutions.map(v => {
                           const isEditingRow = selectedCell && selectedCell.wilayat === v.wilayat && selectedCell.institution === v.institution && selectedCell.part !== "2";
                           return <tr key={v.wilayat + v.institution} className={isEditingRow ? "editing-row" : ""}>
                             <td className="font-bold [overflow-wrap:anywhere]">{labelFor(v.wilayat, v.institution)}<span className="block text-xs font-normal text-[var(--muted)]">{v.wilayat}</span></td>
-                            {MONTHS.map(period => {
+                            {(activePlan?.periods || MONTHS).map(period => {
                               const s = findScore(v.wilayat, v.institution, period);
                               const isEditingCell = selectedCell && selectedCell.wilayat === v.wilayat && selectedCell.institution === v.institution && selectedCell.period === period && selectedCell.part !== "2";
                               const tipKey1 = `p1-${v.wilayat}-${v.institution}-${period}`;
@@ -1679,7 +1684,7 @@ export default function App() {
               <section className="card mb-4 p-3 sm:p-4">
                 <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
                   <div><label className="text-xs font-bold uppercase text-[var(--muted)]">Category</label><div className="mt-1 flex flex-wrap gap-1">{CATEGORIES.map(c => <button key={c} onClick={() => { setCategory(c); setCompPlanId(""); }} className={`rounded-full px-3 py-1.5 text-sm font-bold ${category === c ? "bg-[var(--teal)] text-white" : "border border-[var(--line)]"}`}>{c}</button>)}</div></div>
-                  <div><label className="text-sm font-bold">Plan<select value={compPlanId} onChange={e => setCompPlanId(e.target.value)} className="mt-1 w-full" style={{ minHeight: 44 }}><option value="">No plan for this category</option>{compPlans.filter(p => p.category === category).map(p => <option key={p.id} value={p.id}>{p.year} · Monthly · 12 months{p.active ? " · Active" : ""}</option>)}</select></label></div>
+                  <div><label className="text-sm font-bold">Plan<select value={compPlanId} onChange={e => setCompPlanId(e.target.value)} className="mt-1 w-full" style={{ minHeight: 44 }}><option value="">No plan for this category</option>{compPlans.filter(p => p.category === category).map(p => <option key={p.id} value={p.id}>{p.year} · {p.frequency || "Monthly"} · {(p.periods || []).length} months{p.active ? " · Active" : ""}</option>)}</select></label></div>
                   <div className="flex flex-wrap items-end gap-2">
                     
                     <button onClick={exportCSV} disabled={!activeCompPlan} className="rounded-lg bg-[var(--blue)] px-3 py-2 text-sm font-bold text-white disabled:opacity-50"><Download className="mr-1 inline" size={16} />CSV</button>
@@ -1709,7 +1714,7 @@ export default function App() {
                     <label className="text-sm font-bold">Search<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search institution…" className="mt-1 w-full sm:w-[200px]" style={{ minHeight: 44 }} /></label>
                     {(wilayatFilter !== "All" || institutionFilter !== "All" || search) && <button type="button" onClick={() => { setWilayatFilter("All"); setInstitutionFilter("All"); setSearch(""); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ minHeight: 44 }}>Clear filters</button>}
                   </div>
-                   <p className="mb-2 text-sm font-semibold" style={{ color: 'blue' }}>Brought to you by: Juma Al Marzouqi</p>                 
+                  <p className="mb-2 text-sm font-semibold" style={{ color: 'blue' }}>Brought to you by: Juma Al Marzouqi</p>                  
                   <div ref={gridRef} className="gridwrap">
                     <table className="excel">
                       <thead><tr><th>Institution / Procedure block</th>{activeCompPlan.periods.map((p, i) => <th key={i}>{p}<span className="block text-[10px] font-normal">{activeCompPlan.feedback?.[i] ? "Feedback" : displayProcedure(activeCompPlan.procedures?.[i])}</span></th>)}</tr></thead>
@@ -1763,7 +1768,7 @@ export default function App() {
             {tab === "Plans" && isAdmin && <section className="card p-4">
               <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-xl font-black">Plans</h2><p className="mt-1 text-sm text-[var(--muted)]">Create Monthly plans (Jan-Dec). Plans are saved to the shared audit_data table — only the changed plan row is upserted. {dbLabel}</p></div><button type="button" onClick={restoreAllDeletedPlans} className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100">Restore deleted / Clear tombstones ({planTombstones.length + compPlanTombstones.length})</button></div>
               <div className="mt-4 grid gap-4 lg:grid-cols-2">
-                <form onSubmit={createPlan} className="rounded-xl border p-4"><h3 className="font-extrabold">Create Part 1 plan</h3><label className="mt-3 block text-sm font-bold">Topic<select value={newPlan.topic} onChange={e => setNewPlan({ ...newPlan, topic: e.target.value })} className="mt-1 w-full">{TOPICS.map(t => <option key={t} value={t}>{t}</option>)}</select></label><label className="mt-3 block text-sm font-bold">Year<select value={newPlan.year} onChange={e => setNewPlan({ ...newPlan, year: Number(e.target.value) })} className="mt-1 w-full">{Array.from({ length: 14 }, (_, k) => 2027 + k).map(y => <option key={y} value={y}>{y}</option>)}</select></label><button disabled={busy} className="mt-3 w-full rounded-lg bg-[var(--teal)] py-2.5 font-bold text-white disabled:opacity-50">Create Part 1 plan</button></form>
+                <form onSubmit={createPlan} className="rounded-xl border p-4"><h3 className="font-extrabold">Create Part 1 plan</h3><label className="mt-3 block text-sm font-bold">Topic<select value={newPlan.topic} onChange={e => setNewPlan({ ...newPlan, topic: e.target.value })} className="mt-1 w-full">{TOPICS.map(t => <option key={t} value={t}>{t}</option>)}</select></label><label className="mt-3 block text-sm font-bold">Year<select value={newPlan.year} onChange={e => setNewPlan({ ...newPlan, year: Number(e.target.value) })} className="mt-1 w-full">{Array.from({ length: 14 }, (_, k) => 2027 + k).map(y => <option key={y} value={y}>{y}</option>)}</select></label><label className="mt-3 block text-sm font-bold">Frequency<select value={newPlan.frequency} onChange={e => setNewPlan({ ...newPlan, frequency: e.target.value })} className="mt-1 w-full"><option value="Monthly">Monthly — every month</option><option value="Every 2 months">Every 2 months — Jan, Mar, May, Jul, Sep, Nov</option><option value="Every 3 months">Every 3 months — Jan, Apr, Jul, Oct</option><option value="Every 4 months">Every 4 months — Jan, May, Sep</option><option value="Every 6 months">Every 6 months — Jan, Jul</option></select></label><p className="mt-1 text-xs text-[var(--muted)]">Grid will show only: {periodsForFrequency(newPlan.frequency).join(", ")}</p><button disabled={busy} className="mt-3 w-full rounded-lg bg-[var(--teal)] py-2.5 font-bold text-white disabled:opacity-50">Create Part 1 plan</button></form>
                 <form onSubmit={createCompPlan} className="rounded-xl border p-4"><h3 className="font-extrabold">{editingCompPlanId ? "Edit Part 2 plan" : "Create Part 2 plan"}</h3><label className="mt-3 block text-sm font-bold">Category<select value={newCompPlan.category} onChange={e => { setNewCompPlan({ ...newCompPlan, category: e.target.value, procedures: Array(12).fill(null) as (string | null)[], feedback: Array(12).fill(false) as boolean[] }); setCompProcSearch(Array(12).fill(undefined as any)); setOpenProcIdx(null); }} className="mt-1 w-full">{CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}</select></label><label className="mt-3 block text-sm font-bold">Year<select value={newCompPlan.year} onChange={e => { setNewCompPlan({ ...newCompPlan, year: Number(e.target.value), procedures: Array(12).fill(null) as (string | null)[], feedback: Array(12).fill(false) as boolean[] }); setCompProcSearch(Array(12).fill(undefined as any)); setOpenProcIdx(null); }} className="mt-1 w-full">{Array.from({ length: 14 }, (_, k) => 2027 + k).map(y => <option key={y} value={y}>{y}</option>)}</select></label><div className="mt-4 space-y-2"><p className="text-xs font-bold uppercase text-[var(--muted)]">Month by month — tap to open, type to filter inside the list</p>{MONTHS.map((m, i) => {
           const isFb = !!newCompPlan.feedback[i];
           const shown = isFb ? "Obtaining Feedback" : newCompPlan.procedures[i] ? newCompPlan.procedures[i]! : "Skipped";

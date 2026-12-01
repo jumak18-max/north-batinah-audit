@@ -1634,31 +1634,28 @@ export default function App() {
                     {(wilayatFilter !== "All" || institutionFilter !== "All" || search) && <button type="button" onClick={() => { setWilayatFilter("All"); setInstitutionFilter("All"); setSearch(""); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ minHeight: 44 }}>Clear filters</button>}
                   </div>
                   <p className="mb-2 text-sm font-semibold" style={{ color: 'blue' }}>Brought to you by: Juma Al Marzouqi</p>
-                  <div ref={gridRef} className="gridwrap">
-                    <table className="excel">
-                      <thead><tr><th>Institution</th>{(activePlan?.periods || MONTHS).map(m => <th key={m} data-month={m}>{m}</th>)}</tr></thead>
+                  <p className="mb-2 text-sm font-semibold">← Swipe left to see all {activePlan ? `${(activePlan.periods || []).length} blocks` : "months"} on iPhone →</p>
+                  <div ref={gridRef} className="gridwrap" style={{ overflowX: "auto", WebkitOverflowScrolling: "touch", border: "1px solid var(--line)", borderRadius: 12 }}>
+                    <table className="excel" style={{ minWidth: (activePlan?.periods?.length || 12) <= 2 ? 360 : (activePlan?.periods?.length || 12) <= 4 ? 520 : (activePlan?.periods?.length || 12) <= 6 ? 640 : 900, width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
+                      <thead><tr><th style={{ position: "sticky", left: 0, zIndex: 3, background: "#f8fafc", minWidth: 118, maxWidth: 148, width: 130, textAlign: "left", padding: "10px 8px", borderRight: "1px solid var(--line)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Institution</th>{(activePlan?.periods || MONTHS).map(m => <th key={m} data-month={m} style={{ minWidth: m.includes("-") ? 82 : 64, whiteSpace: "nowrap", padding: "10px 6px", textAlign: "center", background: "#f1f5f9" }}>{m}</th>)}</tr></thead>
                       <tbody>
                         {visibleInstitutions.map(v => {
                           const isEditingRow = selectedCell && selectedCell.wilayat === v.wilayat && selectedCell.institution === v.institution && selectedCell.part !== "2";
                           return <tr key={v.wilayat + v.institution} className={isEditingRow ? "editing-row" : ""}>
-                            <td className="font-bold [overflow-wrap:anywhere]">{labelFor(v.wilayat, v.institution)}<span className="block text-xs font-normal text-[var(--muted)]">{v.wilayat}</span></td>
+                            <td style={{ position: "sticky", left: 0, zIndex: 2, background: isEditingRow ? "#fefce8" : "white", minWidth: 118, maxWidth: 148, width: 130, fontWeight: 700, borderRight: "1px solid var(--line)", padding: "8px", lineHeight: 1.2, overflowWrap: "anywhere" }}><span style={{ display: "block", fontSize: 13, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{labelFor(v.wilayat, v.institution)}</span><span className="block text-xs font-normal text-[var(--muted)]" style={{ fontSize: 11 }}>{v.wilayat}</span></td>
                             {(activePlan?.periods || MONTHS).map(period => {
                               const s = findScore(v.wilayat, v.institution, period);
                               const isEditingCell = selectedCell && selectedCell.wilayat === v.wilayat && selectedCell.institution === v.institution && selectedCell.period === period && selectedCell.part !== "2";
-                              const tipKey1 = `p1-${v.wilayat}-${v.institution}-${period}`;
-                              return <td key={period} className={isEditingCell ? "editing-cell" : ""} style={{ ...(s ? scoreColor(s.score) : {}), position: "relative" }}>
-                                <div className="relative" >
+                              return <td key={period} className={isEditingCell ? "editing-cell" : ""} style={{ ...(s ? scoreColor(s.score) : {}), position: "relative", minWidth: 64, textAlign: "center", padding: 0 }}>
                                 <button
                                   type="button"
                                   onClick={() => openCell(v, period)}
                                   className={`cellBtn`}
-                                  style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: 44, color: "inherit", fontWeight: 800 }}
+                                  style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: 44, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "inherit", fontWeight: 800, padding: "8px 4px" }}
                                   aria-label={`Edit ${labelFor(v.wilayat, v.institution)} ${period} score ${s?.score || "empty"}`}
                                 >
                                   {s ? s.score : "—"}
                                 </button>
-                                
-                                </div>
                               </td>;
                             })}
                           </tr>;
@@ -1715,7 +1712,7 @@ export default function App() {
                     <label className="text-sm font-bold">Search<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search institution…" className="mt-1 w-full sm:w-[200px]" style={{ minHeight: 44 }} /></label>
                     {(wilayatFilter !== "All" || institutionFilter !== "All" || search) && <button type="button" onClick={() => { setWilayatFilter("All"); setInstitutionFilter("All"); setSearch(""); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ minHeight: 44 }}>Clear filters</button>}
                   </div>
-                  <p className="mb-2 text-sm font-semibold" style={{ color: 'blue' }}>Brought to you by: Juma Al Marzouqi</p>    
+                  <p className="mb-2 text-sm font-semibold" style={{ color: 'blue' }}>Brought to you by: Juma Al Marzouqi</p>
                   <div ref={gridRef} className="gridwrap">
                     <table className="excel">
                       <thead><tr><th>Institution / Procedure block</th>{activeCompPlan.periods.map((p, i) => <th key={i}>{p}<span className="block text-[10px] font-normal">{activeCompPlan.feedback?.[i] ? "Feedback" : displayProcedure(activeCompPlan.procedures?.[i])}</span></th>)}</tr></thead>

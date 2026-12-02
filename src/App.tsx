@@ -9,14 +9,15 @@ import { isSupabaseConfigured, supabaseLoadAll, supabaseUpsert, supabaseDelete, 
 type Role = "Master" | "Admin" | "Wilayat";
 type User = { username: string; password: string; role: Role; wilayat: string; label: string };
 const DEFAULT_USERS: User[] = [
-  { username: "master", password: "Masterin123", role: "Master", wilayat: "All Wilayats", label: "Master" },
-  { username: "admin", password: "admin123", role: "Admin", wilayat: "All Wilayats", label: "Admin — Nursing Service Department" },
-  { username: "suhar", password: "suhar123", role: "Wilayat", wilayat: "Suhar", label: "Suhar" },
-  { username: "saham", password: "saham123", role: "Wilayat", wilayat: "Saham", label: "Saham" },
-  { username: "khaboorah", password: "khaboorah123", role: "Wilayat", wilayat: "Khaboorah", label: "Khaboorah" },
-  { username: "suwaiq", password: "suwaiq123", role: "Wilayat", wilayat: "Suwaiq", label: "Suwaiq" },
-  { username: "shinas", password: "shinas123", role: "Wilayat", wilayat: "Shinas", label: "Shinas" },
-  { username: "liwa", password: "liwa123", role: "Wilayat", wilayat: "Liwa", label: "Liwa" },
+  { username: "master", password: "master123", role: "Master", label: "Master" },
+  { username: "admin", password: "admin123", role: "Admin", label: "Admin" },
+  { username: "auditor", password: "auditor123", role: "Auditor", label: "Auditor" },
+  { username: "saham_auditor", password: "saham123", role: "Auditor", wilayat: "Saham", label: "Saham Auditor" },
+  { username: "suhar_auditor", password: "suhar123", role: "Auditor", wilayat: "Suhar", label: "Suhar Auditor" },
+  { username: "shinas_auditor", password: "shinas123", role: "Auditor", wilayat: "Shinas", label: "Shinas Auditor" },
+  { username: "khaboorah_auditor", password: "khaboorah123", role: "Auditor", wilayat: "Khaboorah", label: "Khaboorah Auditor" },
+  { username: "liwa_auditor", password: "liwa123", role: "Auditor", wilayat: "Liwa", label: "Liwa Auditor" },
+  { username: "suwaiq_auditor", password: "suwaiq123", role: "Auditor", wilayat: "Suwaiq", label: "Suwaiq Auditor" },
 ];
 const WILAYAT_ORDER = ["Suhar", "Saham", "Suwaiq", "Khaboorah", "Shinas", "Liwa"];
 const INSTITUTIONS: Record<string, string[]> = {
@@ -396,6 +397,7 @@ export default function App() {
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string>(new Date().toISOString());
   const [liveStatus, setLiveStatus] = useState<"live" | "offline" | "refreshing">("live");
   const [liveToast, setLiveToast] = useState<string | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [securityMsg, setSecurityMsg] = useState("");
   const [supabaseConnected, setSupabaseConnected] = useState(false);
@@ -780,7 +782,7 @@ export default function App() {
   const part2InstitutionOptions = useMemo(() => {
     const opts: string[] = [];
     (effCompYear[category] || []).forEach(v => {
-      if (user?.role === "Wilayat" && v.wilayat !== user.wilayat) return;
+      if (user?.wilayat && v.wilayat !== user.wilayat) return;
       if (user?.role !== "Wilayat" && wilayatFilter !== "All" && v.wilayat !== wilayatFilter) return;
       const lbl = labelFor(v.wilayat, v.institution); if (!opts.includes(lbl)) opts.push(lbl);
     });
@@ -788,7 +790,7 @@ export default function App() {
   }, [category, user, wilayatFilter, effCompYear]);
   const visibleCompInstitutions = useMemo(() => {
     const all = effCompYear[category] || []; return all.filter(v => {
-      if (user?.role === "Wilayat" && user && v.wilayat !== user.wilayat) return false;
+      if (user?.wilayat && user && v.wilayat !== user.wilayat) return false;
       if (user?.role !== "Wilayat" && wilayatFilter !== "All" && v.wilayat !== wilayatFilter) return false;
       if (institutionFilter !== "All" && labelFor(v.wilayat, v.institution) !== institutionFilter) return false;
       if (search && !(`${v.wilayat} ${labelFor(v.wilayat, v.institution)}`).toLowerCase().includes(search.toLowerCase()) && !labelFor(v.wilayat, v.institution).toLowerCase().includes(search.toLowerCase())) return false;
@@ -915,7 +917,7 @@ export default function App() {
       const _fIdx = MONTHS.indexOf(period);
       if (_fIdx >= 0 && activeCompPlan?.feedback?.[_fIdx]) { setLiveToast("This month is Obtaining Feedback — it cannot receive a score."); return; }
       const ex = findCompScore(v.wilayat, v.institution, period);
-      const deactivated = user.role === "Wilayat" && activeCompPlan && !activeCompPlan.active;
+      const deactivated = user.role !== "Master" && user.role !== "Admin" && activeCompPlan && !activeCompPlan.active;
       setSelectedCell({ wilayat: v.wilayat, institution: v.institution, period, part: "2", category: catOverride || category });
       setScoreInput(ex ? ex.score : ""); setCommentInput(ex ? ex.comment : ""); setAuditorNameInput(ex?.auditorName || auditorProfiles.find(p => p.username === user.username)?.lastName || ""); setSaveMsg("");
       setIsReadOnly(!!ex || !!deactivated);
@@ -923,7 +925,7 @@ export default function App() {
       return;
     }
     const ex = findScore(v.wilayat, v.institution, period);
-    const deactivated1 = user.role === "Wilayat" && activePlan && !activePlan.active;
+    const deactivated1 = user.role !== "Master" && user.role !== "Admin" && activePlan && !activePlan.active;
     setSelectedCell({ wilayat: v.wilayat, institution: v.institution, period, part: "1" });
     setScoreInput(ex ? ex.score : ""); setCommentInput(ex ? ex.comment : ""); setAuditorNameInput(ex?.auditorName || auditorProfiles.find(p => p.username === user.username)?.lastName || ""); setSaveMsg("");
     setIsReadOnly(!!ex || !!deactivated1);
@@ -933,8 +935,9 @@ export default function App() {
   const isMaster = user?.role === "Master";
   const isAdminRole = user?.role === "Admin";
   const isAdmin = isMaster || isAdminRole;
-  const headerRoleText = isMaster ? "Master" : isAdminRole ? "Admin — Nursing Service Department" : `${user?.label} — Wilayat`;
-  const tabs = ["Dashboard", "Audit Grid", "Comments", "Guide", ...(isAdmin ? ["Plans", "Control Panel"] : [])];
+  const isAuditor = user?.role === "Auditor";
+  const headerRoleText = isMaster ? "Master" : isAdminRole ? "Admin — Nursing Service Department" : isAuditor ? `${user?.label} — Auditor` : `${user?.label}`;
+  const tabs = isAuditor ? ["Audit Grid", "Guide"] : ["Dashboard", "Audit Grid", "Comments", "Guide", ...(isAdmin ? ["Plans", "Control Panel"] : [])];
 
   function statsFor(list: Score[]) { const nums = list.filter(s => s.score !== "NA" && s.score !== "").map(s => parseFloat(s.score)).filter(n => !isNaN(n)); return { count: list.length, avg: nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null }; }
   function statsForComp(list: CompScore[]) { const nums = list.filter(s => s.score !== "NA" && s.score !== "").map(s => parseFloat(s.score)).filter(n => !isNaN(n)); return { count: list.length, avg: nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null }; }
@@ -1015,7 +1018,7 @@ export default function App() {
   function exportPart1StatsExcel() {
     const nowIso = new Date().toISOString(); const nowMuscat = formatMuscat(nowIso);
     const filteredScores = scores.filter(s => {
-      if (user?.role === "Wilayat" && s.wilayat !== user.wilayat) return false;
+      if (user?.wilayat && s.wilayat !== user.wilayat) return false;
       if (isAdmin && wilayatFilter !== "All" && s.wilayat !== wilayatFilter) return false;
       if (search && !(`${s.wilayat} ${labelFor(s.wilayat, s.institution)}`.toLowerCase().includes(search.toLowerCase()))) return false;
       if (activePlan) { return s.planId === activePlan.id; }
@@ -1028,7 +1031,7 @@ export default function App() {
     if (detailedRows.length === 3) { detailedRows.push(["No data for current filters", "", "", "", "", "", "", "", "", ""]); }
     const summaryHeader = ["Wilayat", "Institutions count", "Audits count", "Average", "Completion %"];
     const summaryRows: string[][] = [["Summary by Wilayat - Part 1", `Generated ${nowMuscat}`], [""], summaryHeader];
-    const wilayatsForSummary = user?.role === "Wilayat" ? [user.wilayat] : (wilayatFilter === "All" ? [...WILAYAT_ORDER] : [wilayatFilter]);
+    const wilayatsForSummary = user?.wilayat ? [user.wilayat] : (wilayatFilter === "All" ? [...WILAYAT_ORDER] : [wilayatFilter]);
     wilayatsForSummary.forEach(w => {
       const instCount = (effPart1[w] || []).filter(inst => { if (search && !(`${w} ${labelFor(w, inst)}`.toLowerCase().includes(search.toLowerCase()))) return false; return true; }).length;
       const rel = filteredScores.filter(s => s.wilayat === w);
@@ -1058,7 +1061,7 @@ export default function App() {
     }
     const summaryHeader = ["Category", "Wilayat", "Institutions count", "Audits (blocks)", "Expected blocks", "Completion %", "Average"];
     const summaryRows: string[][] = [["Summary by Category/Wilayat - Part 2", `Generated ${nowMuscat}`], [""], summaryHeader];
-    const wilayatsForSummary = user?.role === "Wilayat" ? [user.wilayat] : (wilayatFilter === "All" ? [...WILAYAT_ORDER] : [wilayatFilter]);
+    const wilayatsForSummary = user?.wilayat ? [user.wilayat] : (wilayatFilter === "All" ? [...WILAYAT_ORDER] : [wilayatFilter]);
     wilayatsForSummary.forEach(w => {
       const insts = (effCompYear[category] || []).filter(v => v.wilayat === w && (!search || `${v.wilayat} ${labelFor(v.wilayat, v.institution)}`.toLowerCase().includes(search.toLowerCase())));
       const instCount = insts.length; const expected = activeCompPlan ? instCount * blocks.length : instCount;
@@ -1072,7 +1075,8 @@ export default function App() {
 
   // 9 - Master/Admin can activate / deactivate plans. Deactivated = Wilayat sees scores but cannot edit.
   async function deletePart1Plan(plan: Plan) {
-    if (!window.confirm(`Delete Part 1 plan ${plan.topic} · ${plan.year}? Its scores will also be deleted.`)) return;
+    setConfirmDialog({ title: "Delete Part 1 Plan", message: `Delete Part 1 plan ${plan.topic} · ${plan.year}? Its scores will also be deleted.`, onConfirm: async () => { setConfirmDialog(null);
+
     lastSaveAtRef.current = Date.now();
     const delKey = `${plan.topic}||${plan.year}`;
     // Persistent tombstone - survives logout/login
@@ -1112,9 +1116,10 @@ export default function App() {
     const stale = scores.filter(s => s.planId === plan.id || (s.topic === plan.topic && s.year === plan.year));
     for (const s of stale) { try { await supabaseDelete(`audit_scores_${s.id}`); } catch {} try { await api("records.delete", { collection: "audit_scores", id: s.id }); } catch {} }
     setLiveToast(`Part 1 plan ${plan.topic} · ${plan.year} deleted.`);
+    } });
   }
   async function deleteCompPlan(plan: CompPlan) {
-    if (!window.confirm(`Delete Part 2 plan ${plan.category} · ${plan.year}? Its scores will also be deleted.`)) return;
+    setConfirmDialog({ title: "Delete Part 2 Plan", message: `Delete Part 2 plan ${plan.category} · ${plan.year}? Its scores will also be deleted.`, onConfirm: async () => { setConfirmDialog(null);
     lastSaveAtRef.current = Date.now();
     const delKey = `${plan.category}||${plan.year}`;
     setCompPlanTombstones(prev => {
@@ -1151,9 +1156,10 @@ export default function App() {
     for (const s of stale) { try { await supabaseDelete(`competency_scores_${s.id}`); } catch {} try { await api("records.delete", { collection: "competency_scores", id: s.id }); } catch {} }
     if (editingCompPlanId === plan.id) { setEditingCompPlanId(null); setCompProcSearch(Array(12).fill(undefined as any)); setOpenProcIdx(null); }
     setLiveToast(`Part 2 plan ${plan.category} · ${plan.year} deleted.`);
+    } });
   }
   async function restoreAllDeletedPlans() {
-    if (!window.confirm(`Restore all deleted plans? This will clear tombstones and bring back default plans on next refresh.`)) return;
+    setConfirmDialog({ title: "Restore Deleted Plans", message: `Restore all deleted plans? This will clear tombstones and bring back default plans on next refresh.`, onConfirm: async () => { setConfirmDialog(null);
     lastSaveAtRef.current = Date.now();
     // Clear local state
     setPlanTombstones([]);
@@ -1175,6 +1181,7 @@ export default function App() {
     setPlans(DEFAULT_PLANS);
     setCompPlans(DEFAULT_COMP_PLANS);
     setLiveToast(`Deleted plans restored — defaults back. Refresh to reload from Supabase.`);
+    } });
   }
   async function togglePart1PlanActive(plan: Plan) {
     const next = !plan.active;
@@ -1266,7 +1273,7 @@ export default function App() {
       setTimeout(() => { try { document.body.removeChild(a); } catch {} URL.revokeObjectURL(url); }, 2500);
     } catch (e: any) {
       console.log("desktop doc build failed", e);
-      alert("Could not build Word file: " + (e?.message || e));
+      setLiveToast("Could not build Word file: " + (e?.message || e));
     }
   }
   async function createPlan(e: React.FormEvent) {
@@ -1397,7 +1404,7 @@ export default function App() {
   }
 
   async function deleteInstitution(inst: EffInst) {
-    if (!window.confirm(`Delete institution "${inst.institution}" in ${inst.wilayat}? This will hide it from Audit Grid and Plans.`)) return;
+    setConfirmDialog({ title: "Delete Institution", message: `Delete institution "${inst.institution}" in ${inst.wilayat}? This will hide it from Audit Grid and Plans.`, onConfirm: async () => { setConfirmDialog(null);
     setBusy(true);
     try {
       const newId = inst.sourceId || `inst-del-${Date.now()}`;
@@ -1416,10 +1423,11 @@ export default function App() {
       }
     } catch (err: any) { setInstMsg(`Could not delete: ${err.message}`); }
     setBusy(false);
+    } });
   }
 
   async function deleteProcedure(procName: string) {
-    if (!window.confirm(`Delete procedure "${procName}"? It will be removed from dropdowns and shown as "(Removed procedure)" in old plans.`)) return;
+    setConfirmDialog({ title: "Delete Procedure", message: `Delete procedure "${procName}"? It will be removed from dropdowns and shown as "(Removed procedure)" in old plans.`, onConfirm: async () => { setConfirmDialog(null);
     setBusy(true);
     try {
       const newId = `proc-del-${Date.now()}`;
@@ -1436,6 +1444,7 @@ export default function App() {
       }
     } catch (err: any) { setProcMsg(`Could not delete: ${err.message}`); }
     setBusy(false);
+    } });
   }
 
   const part1Total = Object.values(effPart1).reduce((a, b) => a + b.length, 0);
@@ -1562,6 +1571,18 @@ export default function App() {
           {PartTabsBar}
 
           <main className="mx-auto max-w-[1500px] px-3 py-4 pb-6 sm:px-5 sm:py-6 sm:pb-6">
+            {confirmDialog && (
+              <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/50 p-4">
+                <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl border">
+                  <h3 className="text-lg font-black text-slate-900">{confirmDialog.title}</h3>
+                  <p className="mt-2 text-sm text-slate-700">{confirmDialog.message}</p>
+                  <div className="mt-4 flex justify-end gap-2">
+                    <button onClick={() => setConfirmDialog(null)} className="rounded-full bg-slate-100 px-4 py-2 text-sm font-bold">Cancel</button>
+                    <button onClick={() => confirmDialog.onConfirm()} className="rounded-full bg-red-600 px-4 py-2 text-sm font-bold text-white">Confirm Delete</button>
+                  </div>
+                </div>
+              </div>
+            )}
             {liveToast && <div role="status" className="mb-4 flex items-start justify-between gap-2 rounded-xl border border-[var(--teal)] bg-[var(--surface)] p-3 text-sm font-bold shadow"><span>{liveToast}</span><button type="button" onClick={() => setLiveToast(null)} aria-label="Dismiss notification" className="shrink-0 rounded-full border px-2 py-0.5 text-xs">Dismiss</button></div>}
 
             {backendError && <div className="mb-4 rounded-xl bg-[var(--red)] p-3 text-sm font-bold">{backendError}</div>}
@@ -1627,16 +1648,29 @@ export default function App() {
               </div>}
 
               {tab === "Audit Grid" && <section className="card p-3 sm:p-4">
-                <div className="mb-3 flex flex-wrap gap-4 text-sm"><span><strong>{topic}</strong> · {activePlan ? `${activePlan.year} · ${activePlan.frequency || "Monthly"} · ${(activePlan.periods || []).length} blocks` : "No plan"}</span><span>Completion <strong>{gridStats.completion.toFixed(1)}%</strong></span><span>Audits <strong>{gridStats.count}</strong></span><span>Average <strong>{gridStats.avg ? gridStats.avg.toFixed(2) + "%" : "—"}</strong></span><span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-800">{dbLabel}</span></div>
+                {user?.role === "Auditor" ? (
+                  <div className="mb-4 rounded-xl border border-teal-200 bg-teal-50 p-3">
+                    <h3 className="font-black text-teal-900">Auditor Steps</h3>
+                    <ol className="mt-2 list-decimal pl-5 text-sm font-bold text-teal-800 space-y-1">
+                      <li>Select Part (1 or 2) at top</li>
+                      <li>Select {part === "1" ? "Topic" : "Category"}: {part === "1" ? topic : category}</li>
+                      <li>Select Plan: {part === "1" ? (activePlan ? `${activePlan.year} · ${activePlan.frequency}` : "choose below") : (activeCompPlan ? `${activeCompPlan.year}` : "choose below")} </li>
+                      <li>Select Wilayat: {wilayatFilter} → Institution: {institutionFilter}</li>
+                      <li>Grid shows automatically for that institution → Tap month/block → Enter score, name, comment → Submit → cell becomes "submitted" and locked</li>
+                    </ol>
+                    {institutionFilter === "All" && <p className="mt-2 text-xs font-bold text-amber-700">⚠️ Select Institution to see its grid</p>}
+                  </div>
+                ) : null}
+                <div className="mb-3 flex flex-wrap gap-4 text-sm"><span><strong>{part === "1" ? topic : category}</strong> · {part === "1" ? (activePlan ? `${activePlan.year} · ${activePlan.frequency || "Monthly"} · ${(activePlan.periods || []).length} blocks` : "No plan") : (activeCompPlan ? `${activeCompPlan.year} · Monthly · ${getHeaderBlocks(activeCompPlan).length} blocks` : "No plan")}</span>{user?.role !== "Auditor" && <><span>Completion <strong>{part === "1" ? gridStats.completion.toFixed(1) : compGridStats.completion.toFixed(1)}%</strong></span><span>Audits <strong>{part === "1" ? gridStats.count : compGridStats.count}</strong></span></>}<span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-800">{dbLabel}</span></div>
                 {!activePlan ? <p className="text-sm text-[var(--muted)]">Select or create a plan to see the grid.</p> : <>
 
                   <div className="mb-2 flex flex-wrap items-end gap-2">
-                    <label className="text-sm font-bold">Wilayat<select value={user?.role === "Wilayat" ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.role === "Wilayat"} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}><option value="All">All Wilayat</option>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
+                    <label className="text-sm font-bold">Wilayat<select value={user?.wilayat ? user.wilayat : wilayatFilter} onChange={e => { if (user?.wilayat) return; setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={!!user?.wilayat} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}><option value="All">All Wilayat</option>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
                     <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}><option value="All">All Institutions</option>{part1InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
                     <label className="text-sm font-bold">Search<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search institution…" className="mt-1 w-full sm:w-[200px]" style={{ minHeight: 44 }} /></label>
                     {(wilayatFilter !== "All" || institutionFilter !== "All" || search) && <button type="button" onClick={() => { setWilayatFilter("All"); setInstitutionFilter("All"); setSearch(""); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ minHeight: 44 }}>Clear filters</button>}
                   </div>
-                  <p className="mb-2 text-sm font-semibold" style={{ color: 'blue' }}>Brought to you by: Juma Al Marzouqi</p>
+                  <p className="mb-2 text-sm font-semibold">← Swipe left to see all {activePlan ? `${(activePlan.periods || []).length} blocks` : "months"} on iPhone →</p>
                   <div ref={gridRef} className="gridwrap" style={{ overflowX: "auto", WebkitOverflowScrolling: "touch", border: "1px solid var(--line)", borderRadius: 12 }}>
                     <table className="excel" style={{ minWidth: (activePlan?.periods?.length || 12) <= 2 ? 360 : (activePlan?.periods?.length || 12) <= 4 ? 520 : (activePlan?.periods?.length || 12) <= 6 ? 640 : 900, width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
                       <thead><tr><th style={{ position: "sticky", left: 0, zIndex: 20, background: "#f8fafc", minWidth: 118, maxWidth: 148, width: 130, textAlign: "left", padding: "10px 8px", borderRight: "2px solid #cbd5e1", boxShadow: "2px 0 4px rgba(0,0,0,0.08)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Institution</th>{(activePlan?.periods || MONTHS).map(m => <th key={m} data-month={m} style={{ minWidth: m.includes("-") ? 82 : 64, whiteSpace: "nowrap", padding: "10px 6px", textAlign: "center", background: "#f1f5f9", zIndex: 1, position: "relative" }}>{m}</th>)}</tr></thead>
@@ -1648,15 +1682,17 @@ export default function App() {
                             {(activePlan?.periods || MONTHS).map(period => {
                               const s = findScore(v.wilayat, v.institution, period);
                               const isEditingCell = selectedCell && selectedCell.wilayat === v.wilayat && selectedCell.institution === v.institution && selectedCell.period === period && selectedCell.part !== "2";
-                              return <td key={period} className={isEditingCell ? "editing-cell" : ""} style={{ ...(s ? scoreColor(s.score) : {}), position: "relative", minWidth: 64, textAlign: "center", padding: 0 }}>
+                              const isSubmittedForAuditor = user?.role === "Auditor" && !!s;
+                              return <td key={period} className={isEditingCell ? "editing-cell" : ""} style={{ ...(s && !isSubmittedForAuditor ? scoreColor(s.score) : {}), position: "relative", minWidth: 64, textAlign: "center", padding: 0, background: isSubmittedForAuditor ? "#dcfce7" : undefined }}>
                                 <button
                                   type="button"
                                   onClick={() => openCell(v, period)}
+                                  disabled={isSubmittedForAuditor}
                                   className={`cellBtn`}
-                                  style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: 44, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "inherit", fontWeight: 800, padding: "8px 4px" }}
-                                  aria-label={`Edit ${labelFor(v.wilayat, v.institution)} ${period} score ${s?.score || "empty"}`}
+                                  style={{ touchAction: 'manipulation', cursor: isSubmittedForAuditor ? 'not-allowed' : 'pointer', minHeight: 44, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: isSubmittedForAuditor ? "#15803d" : "inherit", fontWeight: 800, padding: "8px 4px", opacity: isSubmittedForAuditor ? 0.9 : 1 }}
+                                  aria-label={isSubmittedForAuditor ? `Submitted ${labelFor(v.wilayat, v.institution)} ${period}` : `Edit ${labelFor(v.wilayat, v.institution)} ${period} score ${s?.score || "empty"}`}
                                 >
-                                  {s ? s.score : "—"}
+                                  {isSubmittedForAuditor ? "submitted" : s ? s.score : "—"}
                                 </button>
                               </td>;
                             })}
@@ -1671,7 +1707,7 @@ export default function App() {
 
               {tab === "Comments" && <section className="card p-4"><h2 className="flex items-center gap-2 font-extrabold"><MessageSquare size={18} /> Comments — {topic}</h2><p className="mt-1 text-sm text-[var(--muted)]">{dbLabel} {isAdmin ? "· Master/Admin sees all Wilayats" : `· Only ${user?.wilayat} comments`}</p>
                 <div className="mb-3 flex flex-wrap items-end gap-2">
-                  <label className="text-sm font-bold">Wilayat<select value={user?.role === "Wilayat" ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.role === "Wilayat"} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}><option value="All">All Wilayat</option>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
+                  <label className="text-sm font-bold">Wilayat<select value={user?.wilayat ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.wilayat} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}><option value="All">All Wilayat</option>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
                   <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}><option value="All">All Institutions</option>{part1InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
                   <label className="text-sm font-bold">Search<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search institution…" className="mt-1 w-full sm:w-[200px]" style={{ minHeight: 44 }} /></label>
                   {(wilayatFilter !== "All" || institutionFilter !== "All" || search) && <button type="button" onClick={() => { setWilayatFilter("All"); setInstitutionFilter("All"); setSearch(""); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ minHeight: 44 }}>Clear filters</button>}
@@ -1705,16 +1741,28 @@ export default function App() {
                 <div className="mt-4"><h3 className="font-extrabold">By Wilayat — {category}</h3>{!activeCompPlan ? <p className="mt-2 text-sm text-[var(--muted)]">No plan yet for this category.</p> : <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{compWilayatStats.map(s => <div key={s.wilayat} className="card p-4"><div className="flex items-center justify-between"><h4 className="font-extrabold">{s.wilayat}</h4><span className="text-xs text-[var(--muted)]">{s.institutions} institutions</span></div><div className="mt-3 grid grid-cols-2 gap-2 text-sm"><div className="rounded-xl bg-[var(--surface2)] p-2"><div className="text-xs text-[var(--muted)]">Completion</div><div className="text-lg font-black">{s.completion.toFixed(1)}%</div></div><div className="rounded-xl bg-[var(--surface2)] p-2"><div className="text-xs text-[var(--muted)]">Audits</div><div className="text-lg font-black">{s.count}</div></div><div className="rounded-xl bg-[var(--surface2)] p-2"><div className="text-xs text-[var(--muted)]">Average</div><div className="text-lg font-black">{s.avg ? s.avg.toFixed(2) + "%" : "—"}</div></div><div className="rounded-xl bg-[var(--surface2)] p-2"><div className="text-xs text-[var(--muted)]">Missing</div><div className="text-lg font-black">{s.missing}</div></div></div></div>)}</div>}</div>
               </div>}
 
-              {tab === "Audit Grid" && <section className="card p-3 sm:p-4">
-                <div className="mb-3 flex flex-wrap gap-4 text-sm"><span><strong>{category}</strong> · {activeCompPlan ? `${activeCompPlan.year} · Monthly · ${getBlocks(activeCompPlan).length} blocks` : "No plan"}</span><span>Completion <strong>{compGridStats.completion.toFixed(1)}%</strong></span><span>Audits <strong>{compGridStats.count}</strong></span><span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-800">{dbLabel}</span></div>
+{tab === "Audit Grid" && <section className="card p-3 sm:p-4">
+                {user?.role === "Auditor" ? (
+                  <div className="mb-4 rounded-xl border border-teal-200 bg-teal-50 p-3">
+                    <h3 className="font-black text-teal-900">Auditor Steps</h3>
+                    <ol className="mt-2 list-decimal pl-5 text-sm font-bold text-teal-800 space-y-1">
+                      <li>Select Part (1 or 2) at top</li>
+                      <li>Select {part === "1" ? "Topic" : "Category"}: {category}</li>
+                      <li>Select Plan: {part === "1" ? (activePlan ? `${activePlan.year} · ${activePlan.frequency}` : "choose below") : (activeCompPlan ? `${activeCompPlan.year}` : "choose below")} </li>
+                      <li>Select Wilayat: {wilayatFilter} → Institution: {institutionFilter}</li>
+                      <li>Grid shows automatically for that institution → Tap month/block → Enter score, name, comment → Submit → cell becomes "submitted" and locked</li>
+                    </ol>
+                    {institutionFilter === "All" && <p className="mt-2 text-xs font-bold text-amber-700">⚠️ Select Institution to see its grid</p>}
+                  </div>
+                ) : null}
+                <div className="mb-3 flex flex-wrap gap-4 text-sm"><span><strong>{category}</strong> · {activeCompPlan ? `${activeCompPlan.year} · Monthly · ${getHeaderBlocks(activeCompPlan).length} blocks` : "No plan"}</span>{user?.role !== "Auditor" && <><span>Completion <strong>{compGridStats.completion.toFixed(1)}%</strong></span><span>Audits <strong>{compGridStats.count}</strong></span></>}<span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-800">{dbLabel}</span></div>
                 {!activeCompPlan ? <p className="text-sm text-[var(--muted)]">Select or create a plan to see the grid.</p> : <>
                   <div className="mb-2 flex flex-wrap items-end gap-2">
-                    <label className="text-sm font-bold">Wilayat<select value={user?.role === "Wilayat" ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.role === "Wilayat"} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}><option value="All">All Wilayat</option>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
+                    <label className="text-sm font-bold">Wilayat<select value={user?.wilayat ? user.wilayat : wilayatFilter} onChange={e => { if (user?.wilayat) return; setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={!!user?.wilayat} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}><option value="All">All Wilayat</option>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
                     <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}><option value="All">All Institutions</option>{part2InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
                     <label className="text-sm font-bold">Search<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search institution…" className="mt-1 w-full sm:w-[200px]" style={{ minHeight: 44 }} /></label>
                     {(wilayatFilter !== "All" || institutionFilter !== "All" || search) && <button type="button" onClick={() => { setWilayatFilter("All"); setInstitutionFilter("All"); setSearch(""); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ minHeight: 44 }}>Clear filters</button>}
                   </div>
-                  <p className="mb-2 text-sm font-semibold" style={{ color: 'blue' }}>Brought to you by: Juma Al Marzouqi</p>                  
                   <div ref={gridRef} className="gridwrap" style={{ overflowX: "auto", WebkitOverflowScrolling: "touch", border: "1px solid var(--line)", borderRadius: 12 }}>
                     <table className="excel" style={{ minWidth: 520, width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
                       <thead><tr><th style={{ position: "sticky", left: 0, zIndex: 20, background: "#f8fafc", minWidth: 118, maxWidth: 148, width: 130, textAlign: "left", padding: "10px 8px", borderRight: "2px solid #cbd5e1", boxShadow: "2px 0 4px rgba(0,0,0,0.08)" }}>Institution / Procedure block</th>{getHeaderBlocks(activeCompPlan).map(h => <th key={h.start} colSpan={h.end - h.start + 1} style={{ minWidth: h.end - h.start + 1 > 1 ? 110 : 76, whiteSpace: "normal", padding: "10px 6px", textAlign: "center", background: h.feedback ? "#ede9fe" : "#f1f5f9", zIndex: 1, position: "relative" }}>{headerBlockLabel(h)}<span className="block text-[10px] font-normal" style={{ marginTop: 2, lineHeight: 1.2 }}>{h.feedback ? "Obtaining Feedback" : h.skipped ? "Skipped" : displayProcedure(h.procedure)}</span></th>)}</tr></thead>
@@ -1730,9 +1778,10 @@ export default function App() {
                               const s = findBlockScore(v.wilayat, v.institution, block);
                               const period = MONTHS[h.start];
                               const isEditingCell = selectedCell && selectedCell.wilayat === v.wilayat && selectedCell.institution === v.institution && selectedCell.period === period;
-                              return <td key={h.start} className={isEditingCell ? "editing-cell" : ""} style={{ ...(s ? scoreColor(s.score) : {}), position: "relative", textAlign: "center", padding: 0 }} colSpan={h.end - h.start + 1}>
-                                <button type="button" onClick={() => openCell(v, period, "2", category)} className={`cellBtn`} style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: 44, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "inherit", fontWeight: 800, padding: "8px 4px" }} aria-label={`Edit ${labelFor(v.wilayat, v.institution)} ${headerBlockLabel(h)} ${s?.score || "empty"}`}>
-                                  {s ? s.score : "—"}
+                              const isSubmittedForAuditor = user?.role === "Auditor" && !!s;
+                              return <td key={h.start} className={isEditingCell ? "editing-cell" : ""} style={{ ...(s && !isSubmittedForAuditor ? scoreColor(s.score) : {}), position: "relative", textAlign: "center", padding: 0, background: isSubmittedForAuditor ? "#dcfce7" : undefined }} colSpan={h.end - h.start + 1}>
+                                <button type="button" onClick={() => openCell(v, period, "2", category)} disabled={isSubmittedForAuditor} className={`cellBtn`} style={{ touchAction: 'manipulation', cursor: isSubmittedForAuditor ? 'not-allowed' : 'pointer', minHeight: 44, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: isSubmittedForAuditor ? "#15803d" : "inherit", fontWeight: 800, padding: "8px 4px", opacity: isSubmittedForAuditor ? 0.9 : 1 }} aria-label={isSubmittedForAuditor ? `Submitted ${labelFor(v.wilayat, v.institution)} ${headerBlockLabel(h)}` : `Edit ${labelFor(v.wilayat, v.institution)} ${headerBlockLabel(h)} ${s?.score || "empty"}`}>
+                                  {isSubmittedForAuditor ? "submitted" : s ? s.score : "—"}
                                 </button>
                               </td>;
                             })}
@@ -1746,7 +1795,7 @@ export default function App() {
 
               {tab === "Comments" && <section className="card p-4"><h2 className="flex items-center gap-2 font-extrabold"><MessageSquare size={18} /> Comments — {category}</h2><p className="mt-1 text-sm text-[var(--muted)]">{dbLabel} {isAdmin ? "· Master/Admin sees all Wilayats" : `· Only ${user?.wilayat} comments`}</p>
                 <div className="mb-3 flex flex-wrap items-end gap-2">
-                  <label className="text-sm font-bold">Wilayat<select value={user?.role === "Wilayat" ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.role === "Wilayat"} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}><option value="All">All Wilayat</option>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
+                  <label className="text-sm font-bold">Wilayat<select value={user?.wilayat ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.wilayat} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}><option value="All">All Wilayat</option>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
                   <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}><option value="All">All Institutions</option>{part2InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
                   <label className="text-sm font-bold">Search<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search institution…" className="mt-1 w-full sm:w-[200px]" style={{ minHeight: 44 }} /></label>
                   {(wilayatFilter !== "All" || institutionFilter !== "All" || search) && <button type="button" onClick={() => { setWilayatFilter("All"); setInstitutionFilter("All"); setSearch(""); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ minHeight: 44 }}>Clear filters</button>}

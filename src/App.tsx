@@ -767,9 +767,9 @@ export default function App() {
   const visibleWilayats = useMemo(() => { if (!user) return []; if (user.role !== "Wilayat") return wilayatFilter === "All" ? [...WILAYAT_ORDER] : [wilayatFilter]; return [user.wilayat]; }, [user, wilayatFilter]);
   const part1InstitutionOptions = useMemo(() => {
     const opts: string[] = [];
-    visibleWilayats.forEach(w => (effPart1[w] || []).forEach(inst => { const lbl = labelFor(w, inst); if (!opts.includes(lbl)) opts.push(lbl); }));
+    visibleWilayats.forEach(w => { if (wilayatFilter && wilayatFilter !== 'All' && w !== wilayatFilter) return; (effPart1[w] || []).forEach(inst => { const lbl = labelFor(w, inst); if (!opts.includes(lbl)) opts.push(lbl); }); });
     return opts.sort((a, b) => a.localeCompare(b));
-  }, [visibleWilayats, effPart1]);
+  }, [visibleWilayats, effPart1, wilayatFilter]);
   const visibleInstitutions = useMemo(() => {
     const list: { wilayat: string; institution: string }[] = [];
     visibleWilayats.forEach(w => (effPart1[w] || []).forEach(inst => {
@@ -1521,6 +1521,7 @@ export default function App() {
   );
 
   return (
+    <>
     {isAuditor && <style>{`[data-export="1"]{display:none !important;}`}</style>}
     <div data-safe-area-inset-root style={{ boxSizing: "border-box", paddingTop: "var(--safe-area-inset-top)", minHeight: "100vh", background: "var(--bg)" }} className="overflow-x-clip">
       {!user ? (
@@ -1687,7 +1688,7 @@ export default function App() {
                       <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-white font-black">2</span><span className="font-bold">Select Category</span><span className="text-sm">— {category}</span></div>
                       <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-white font-black">3</span><span className="font-bold">Select Plan</span><span className="text-sm">— Active plan only</span></div>
                       <div className="flex items-center gap-2 flex-wrap"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-white font-black">4</span><span className="font-bold">Select Wilayat *</span><select value={user?.wilayat ? user.wilayat : wilayatFilter} onChange={e => { if (user?.wilayat) return; setWilayatFilter(e.target.value); setInstitutionFilter(""); }} disabled={!!user?.wilayat} className="rounded-lg border px-3 py-2 font-bold" style={{minHeight:44}}>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select>{!wilayatFilter && <span className="text-sm font-bold text-amber-700">← Choose Wilayat first</span>}</div>
-                      <div className="flex items-center gap-2 flex-wrap"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-white font-black">5</span><span className="font-bold">Select Institution *</span><select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="rounded-lg border px-3 py-2 font-bold" style={{minHeight:44}} disabled={!wilayatFilter}><option value="">-- Select Institution --</option>{compInstitutionOptions.map((lbl: string) => <option key={lbl} value={lbl}>{lbl}</option>)}</select>{wilayatFilter && !institutionFilter && <span className="text-sm font-bold text-amber-700">← Choose Institution — grid appears automatically</span>}</div>
+                      <div className="flex items-center gap-2 flex-wrap"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-white font-black">5</span><span className="font-bold">Select Institution *</span><select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="rounded-lg border px-3 py-2 font-bold" style={{minHeight:44}} disabled={!wilayatFilter}><option value="">-- Select Institution --</option>{part2InstitutionOptions.map((lbl: string) => <option key={lbl} value={lbl}>{lbl}</option>)}</select>{wilayatFilter && !institutionFilter && <span className="text-sm font-bold text-amber-700">← Choose Institution — grid appears automatically</span>}</div>
                     </div>
                     {(!wilayatFilter || !institutionFilter) && <p className="mt-3 rounded-lg bg-amber-100 px-3 py-2 text-sm font-bold text-amber-800">Grid will appear automatically after you select Wilayat → Institution. No need to click Audit Grid icon.</p>}
                   </div>
@@ -1944,5 +1945,6 @@ export default function App() {
       )}
       {showHelp && <div className="fixed inset-0 z-[9999] overflow-y-auto bg-black/50 pt-[max(1rem,var(--safe-area-inset-top))] pb-6"><div className="min-h-full flex items-center justify-center px-3"><div className="w-full max-w-xl rounded-2xl bg-[var(--surface)] p-5 shadow-2xl"><div className="flex justify-between"><h2 className="text-lg font-black">How to use — Monthly plans, blocks &amp; Feedback + Supabase sync</h2><button onClick={() => setShowHelp(false)} aria-label="Close help"><X /></button></div><ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed"><li><strong>Header fixed:</strong> Green bar is now compact h-16 desktop (~64px), ~72px mobile stacked, not half page. Logo + title + role on same line desktop, compact stacked mobile.</li><li><strong>Secondary bars:</strong> Refresh + Live status in white bar, Part toggle + tabs in light gray bar, both below green header. Desktop shows tabs horizontal.</li><li><strong>Dashboard:</strong> grid grid-cols-1 lg:grid-cols-3 gap-4 — summary cards side-by-side on desktop.</li><li><strong>Audit Grid:</strong> Table scrolls horizontally on mobile (overflow-auto) but shows full on desktop. Main content starts right after header.</li><li><strong>Supabase sync:</strong> All saves upsert only the changed row to the shared audit_data table. Refresh re-fetches from the shared database and merges it — it never reloads the page and never logs you out.</li><li><strong>Mobile tap fix preserved:</strong> cell buttons with touch-action manipulation, fixed z-index 9999 dialog.</li></ol><button onClick={() => setShowHelp(false)} className="mt-4 w-full rounded-lg bg-[var(--teal)] py-2.5 font-bold text-white">Got it</button></div></div></div>}
     </div>
+    </>
   );
 }

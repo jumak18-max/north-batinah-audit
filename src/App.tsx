@@ -327,7 +327,7 @@ export default function App() {
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [part, setPart] = useState<"1" | "2">("1");
-  const [tab, setTab] = useState(() => { const saved = (()=>{ try{ return localStorage.getItem("audit_current_user"); }catch{return null;} })(); try{ const u = saved ? JSON.parse(saved) : null; const found = (typeof DEFAULT_USERS !== "undefined" ? DEFAULT_USERS : []).find((x:any)=>x.username===String(u?.username||"").toLowerCase()); if(found?.role==="Auditor") return "Audit Grid"; }catch{} return "Dashboard"; });
+  const [tab, setTab] = useState(() => { try{ const saved = localStorage.getItem("audit_current_user"); const u = saved ? JSON.parse(saved) : null; const found = DEFAULT_USERS.find((x:any)=>x.username===String(u?.username||"").toLowerCase()); if(found?.role==="Auditor") return "Audit Grid"; return "Dashboard"; }catch{ return "Dashboard"; } });
   const [plans, setPlans] = useState<Plan[]>(DEFAULT_PLANS);
   const [scores, setScores] = useState<Score[]>(DEFAULT_SCORES);
   const [overrides, setOverrides] = useState<PwdOverride[]>([]);
@@ -354,8 +354,8 @@ export default function App() {
   const [backendError, setBackendError] = useState("");
   const [topic, setTopic] = useState(TOPICS[0]);
   const [planId, setPlanId] = useState("");
-  const [wilayatFilter, setWilayatFilter] = useState(() => { try{ const saved = localStorage.getItem("audit_current_user"); const u = saved ? JSON.parse(saved) : null; const found = DEFAULT_USERS.find((x:any)=>x.username===String(u?.username||"").toLowerCase()); if(found?.role==="Auditor" && !found?.wilayat) return ""; if(found?.wilayat && found.wilayat!=="All Wilayats") return found.wilayat; }catch{} return "All"; });
-  const [institutionFilter, setInstitutionFilter] = useState(() => { try{ const saved = localStorage.getItem("audit_current_user"); const u = saved ? JSON.parse(saved) : null; const found = DEFAULT_USERS.find((x:any)=>x.username===String(u?.username||"").toLowerCase()); if(found?.role==="Auditor") return ""; }catch{} return "All"; });
+  const [wilayatFilter, setWilayatFilter] = useState(() => { try{ const saved = localStorage.getItem("audit_current_user"); const u = saved ? JSON.parse(saved) : null; const found = DEFAULT_USERS.find((x:any)=>x.username===String(u?.username||"").toLowerCase()); if(found?.role==="Auditor" && !found?.wilayat) return ""; if(found?.wilayat && found.wilayat!=="All Wilayats") return found.wilayat; return "All"; }catch{ return "All"; } });
+  const [institutionFilter, setInstitutionFilter] = useState(() => { try{ const saved = localStorage.getItem("audit_current_user"); const u = saved ? JSON.parse(saved) : null; const found = DEFAULT_USERS.find((x:any)=>x.username===String(u?.username||"").toLowerCase()); if(found?.role==="Auditor") return ""; return "All"; }catch{ return "All"; } });
   const [search, setSearch] = useState("");
   const [selectedCell, setSelectedCell] = useState<{ wilayat: string; institution: string; period: string; part?: string; category?: string } | null>(null);
   const [isReadOnly, setIsReadOnly] = useState(false);

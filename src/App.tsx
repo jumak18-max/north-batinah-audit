@@ -307,6 +307,7 @@ function loadLocalBackup(): any | null { return null; }
 
 export default function App() {
   useEffect(() => { document.title = "NBG - Nursing Audit System"; }, []);
+  useEffect(() => { if (user?.role === "Auditor" && tab === "Dashboard") setTab("Audit Grid"); }, [user, tab]);
   // Login persistence: per-device localStorage (NOT Supabase).
   // Supabase row "audit_current_user" was shared for everyone, so one
   // device logging in overwrote another device's login. localStorage
@@ -326,7 +327,7 @@ export default function App() {
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [part, setPart] = useState<"1" | "2">("1");
-  const [tab, setTab] = useState("Dashboard");
+  const [tab, setTab] = useState(() => { const saved = (()=>{ try{ return localStorage.getItem("audit_current_user"); }catch{return null;} })(); try{ const u = saved ? JSON.parse(saved) : null; const found = (typeof DEFAULT_USERS !== "undefined" ? DEFAULT_USERS : []).find((x:any)=>x.username===String(u?.username||"").toLowerCase()); if(found?.role==="Auditor") return "Audit Grid"; }catch{} return "Dashboard"; });
   const [plans, setPlans] = useState<Plan[]>(DEFAULT_PLANS);
   const [scores, setScores] = useState<Score[]>(DEFAULT_SCORES);
   const [overrides, setOverrides] = useState<PwdOverride[]>([]);
@@ -353,8 +354,8 @@ export default function App() {
   const [backendError, setBackendError] = useState("");
   const [topic, setTopic] = useState(TOPICS[0]);
   const [planId, setPlanId] = useState("");
-  const [wilayatFilter, setWilayatFilter] = useState("All");
-  const [institutionFilter, setInstitutionFilter] = useState("All");
+  const [wilayatFilter, setWilayatFilter] = useState(() => { try{ const saved = localStorage.getItem("audit_current_user"); const u = saved ? JSON.parse(saved) : null; const found = DEFAULT_USERS.find((x:any)=>x.username===String(u?.username||"").toLowerCase()); if(found?.role==="Auditor" && !found?.wilayat) return ""; if(found?.wilayat && found.wilayat!=="All Wilayats") return found.wilayat; }catch{} return "All"; });
+  const [institutionFilter, setInstitutionFilter] = useState(() => { try{ const saved = localStorage.getItem("audit_current_user"); const u = saved ? JSON.parse(saved) : null; const found = DEFAULT_USERS.find((x:any)=>x.username===String(u?.username||"").toLowerCase()); if(found?.role==="Auditor") return ""; }catch{} return "All"; });
   const [search, setSearch] = useState("");
   const [selectedCell, setSelectedCell] = useState<{ wilayat: string; institution: string; period: string; part?: string; category?: string } | null>(null);
   const [isReadOnly, setIsReadOnly] = useState(false);
@@ -1506,20 +1507,21 @@ export default function App() {
     <div className="noprint border-b border-[var(--teal2)] bg-[var(--teal)]">
       <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-2 px-4 py-2.5">
         <div className="flex gap-2">
-          <button onClick={() => { setPart("1"); setTab("Dashboard"); setSelectedCell(null); }} aria-pressed={part === "1"} className={`rounded-full px-4 py-2 text-sm font-black ${part === "1" ? "bg-white text-[var(--teal)]" : "bg-white/15 border border-white/40 text-white hover:bg-white/25"}`}>Part 1 — Documentation</button>
-          <button onClick={() => { setPart("2"); setTab("Dashboard"); setSelectedCell(null); }} aria-pressed={part === "2"} className={`rounded-full px-4 py-2 text-sm font-black ${part === "2" ? "bg-white text-[var(--teal)]" : "bg-white/15 border border-white/40 text-white hover:bg-white/25"}`}>Part 2 — Competency</button>
+          <button onClick={() => { setPart("1"); setTab(isAuditor ? "Audit Grid" : "Dashboard"); setSelectedCell(null); }} aria-pressed={part === "1"} className={`rounded-full px-4 py-2 text-sm font-black ${part === "1" ? "bg-white text-[var(--teal)]" : "bg-white/15 border border-white/40 text-white hover:bg-white/25"}`}>Part 1 — Documentation</button>
+          <button onClick={() => { setPart("2"); setTab(isAuditor ? "Audit Grid" : "Dashboard"); setSelectedCell(null); }} aria-pressed={part === "2"} className={`rounded-full px-4 py-2 text-sm font-black ${part === "2" ? "bg-white text-[var(--teal)]" : "bg-white/15 border border-white/40 text-white hover:bg-white/25"}`}>Part 2 — Competency</button>
         </div>
         <div className="ml-2 hidden h-6 w-px bg-[var(--line)] sm:block" />
-        <nav className="no-scrollbar flex flex-nowrap gap-1 overflow-x-auto sm:flex-wrap sm:overflow-visible">
+        {!isAuditor && <nav className="no-scrollbar flex flex-nowrap gap-1 overflow-x-auto sm:flex-wrap sm:overflow-visible">
           {tabs.map(t => (
             <button key={t} onClick={() => setTab(t)} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-bold ${tab === t ? "bg-white text-[var(--teal)]" : "bg-white/15 border border-white/40 text-white hover:bg-white/25"}`}>{t}</button>
           ))}
-        </nav>
+        </nav>}
       </div>
     </div>
   );
 
   return (
+    {isAuditor && <style>{`[data-export="1"]{display:none !important;}`}</style>}
     <div data-safe-area-inset-root style={{ boxSizing: "border-box", paddingTop: "var(--safe-area-inset-top)", minHeight: "100vh", background: "var(--bg)" }} className="overflow-x-clip">
       {!user ? (
         <div className="mx-auto max-w-6xl px-3 py-6 sm:px-6">
@@ -1664,9 +1666,35 @@ export default function App() {
                 <div className="mb-3 flex flex-wrap gap-4 text-sm"><span><strong>{part === "1" ? topic : category}</strong> · {part === "1" ? (activePlan ? `${activePlan.year} · ${activePlan.frequency || "Monthly"} · ${(activePlan.periods || []).length} blocks` : "No plan") : (activeCompPlan ? `${activeCompPlan.year} · Monthly · ${getHeaderBlocks(activeCompPlan).length} blocks` : "No plan")}</span>{user?.role !== "Auditor" && <><span>Completion <strong>{part === "1" ? gridStats.completion.toFixed(1) : compGridStats.completion.toFixed(1)}%</strong></span><span>Audits <strong>{part === "1" ? gridStats.count : compGridStats.count}</strong></span></>}<span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-800">{dbLabel}</span></div>
                 {!activePlan ? <p className="text-sm text-[var(--muted)]">Select or create a plan to see the grid.</p> : <>
 
-                  <div className="mb-2 flex flex-wrap items-end gap-2">
-                    <label className="text-sm font-bold">Wilayat<select value={user?.wilayat ? user.wilayat : wilayatFilter} onChange={e => { if (user?.wilayat) return; setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={!!user?.wilayat} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}><option value="All">All Wilayat</option>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
-                    <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}><option value="All">All Institutions</option>{part1InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
+                  {isAuditor ? (
+                  <div className="mb-4 rounded-xl border-2 border-teal-200 bg-teal-50 p-4">
+                    <h3 className="font-black text-teal-900 text-lg">Auditor — Follow Steps</h3>
+                    <div className="mt-3 space-y-3">
+                      <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-white font-black">1</span><span className="font-bold">Select Part</span><span className="text-sm">— Already at Part {part} — use Part buttons above</span></div>
+                      <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-white font-black">2</span><span className="font-bold">Select {part === "1" ? "Topic" : "Category"}</span><span className="text-sm">— {part === "1" ? topic : category}</span></div>
+                      <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-white font-black">3</span><span className="font-bold">Select Plan</span><span className="text-sm">— Active plan only</span></div>
+                      <div className="flex items-center gap-2 flex-wrap"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-white font-black">4</span><span className="font-bold">Select Wilayat *</span><select value={user?.wilayat ? user.wilayat : wilayatFilter} onChange={e => { if (user?.wilayat) return; setWilayatFilter(e.target.value); setInstitutionFilter(""); }} disabled={!!user?.wilayat} className="rounded-lg border px-3 py-2 font-bold" style={{minHeight:44}}>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select>{!wilayatFilter && <span className="text-sm font-bold text-amber-700">← Choose Wilayat first</span>}</div>
+                      <div className="flex items-center gap-2 flex-wrap"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-white font-black">5</span><span className="font-bold">Select Institution *</span><select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="rounded-lg border px-3 py-2 font-bold" style={{minHeight:44}} disabled={!wilayatFilter}><option value="">-- Select Institution --</option>{part1InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select>{wilayatFilter && !institutionFilter && <span className="text-sm font-bold text-amber-700">← Choose Institution — grid appears automatically</span>}</div>
+                    </div>
+                    {(!wilayatFilter || !institutionFilter) && <p className="mt-3 rounded-lg bg-amber-100 px-3 py-2 text-sm font-bold text-amber-800">Grid will appear automatically after you select Wilayat → Institution. No need to click Audit Grid icon.</p>}
+                  </div>
+                ) : null}
+                {isAuditor ? (
+                  <div className="mb-4 rounded-xl border-2 border-teal-200 bg-teal-50 p-4">
+                    <h3 className="font-black text-teal-900 text-lg">Auditor — Follow Steps</h3>
+                    <div className="mt-3 space-y-3">
+                      <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-white font-black">1</span><span className="font-bold">Select Part</span><span className="text-sm">— Part 2 — use Part buttons above</span></div>
+                      <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-white font-black">2</span><span className="font-bold">Select Category</span><span className="text-sm">— {category}</span></div>
+                      <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-white font-black">3</span><span className="font-bold">Select Plan</span><span className="text-sm">— Active plan only</span></div>
+                      <div className="flex items-center gap-2 flex-wrap"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-white font-black">4</span><span className="font-bold">Select Wilayat *</span><select value={user?.wilayat ? user.wilayat : wilayatFilter} onChange={e => { if (user?.wilayat) return; setWilayatFilter(e.target.value); setInstitutionFilter(""); }} disabled={!!user?.wilayat} className="rounded-lg border px-3 py-2 font-bold" style={{minHeight:44}}>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select>{!wilayatFilter && <span className="text-sm font-bold text-amber-700">← Choose Wilayat first</span>}</div>
+                      <div className="flex items-center gap-2 flex-wrap"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-white font-black">5</span><span className="font-bold">Select Institution *</span><select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="rounded-lg border px-3 py-2 font-bold" style={{minHeight:44}} disabled={!wilayatFilter}><option value="">-- Select Institution --</option>{compInstitutionOptions.map((lbl: string) => <option key={lbl} value={lbl}>{lbl}</option>)}</select>{wilayatFilter && !institutionFilter && <span className="text-sm font-bold text-amber-700">← Choose Institution — grid appears automatically</span>}</div>
+                    </div>
+                    {(!wilayatFilter || !institutionFilter) && <p className="mt-3 rounded-lg bg-amber-100 px-3 py-2 text-sm font-bold text-amber-800">Grid will appear automatically after you select Wilayat → Institution. No need to click Audit Grid icon.</p>}
+                  </div>
+                ) : null}
+                <div className="mb-2 flex flex-wrap items-end gap-2">
+                    <label className="text-sm font-bold">Wilayat<select value={user?.wilayat ? user.wilayat : wilayatFilter} onChange={e => { if (user?.wilayat) return; setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={!!user?.wilayat} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}>{!isAuditor && <option value="All">All Wilayat</option>}{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
+                    <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}>{!isAuditor && <option value="All">All Institutions</option>}{part1InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
                     <label className="text-sm font-bold">Search<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search institution…" className="mt-1 w-full sm:w-[200px]" style={{ minHeight: 44 }} /></label>
                     {(wilayatFilter !== "All" || institutionFilter !== "All" || search) && <button type="button" onClick={() => { setWilayatFilter("All"); setInstitutionFilter("All"); setSearch(""); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ minHeight: 44 }}>Clear filters</button>}
                   </div>
@@ -1707,8 +1735,8 @@ export default function App() {
 
               {tab === "Comments" && <section className="card p-4"><h2 className="flex items-center gap-2 font-extrabold"><MessageSquare size={18} /> Comments — {topic}</h2><p className="mt-1 text-sm text-[var(--muted)]">{dbLabel} {isAdmin ? "· Master/Admin sees all Wilayats" : `· Only ${user?.wilayat} comments`}</p>
                 <div className="mb-3 flex flex-wrap items-end gap-2">
-                  <label className="text-sm font-bold">Wilayat<select value={user?.wilayat ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.wilayat} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}><option value="All">All Wilayat</option>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
-                  <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}><option value="All">All Institutions</option>{part1InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
+                  <label className="text-sm font-bold">Wilayat<select value={user?.wilayat ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.wilayat} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}>{!isAuditor && <option value="All">All Wilayat</option>}{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
+                  <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}>{!isAuditor && <option value="All">All Institutions</option>}{part1InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
                   <label className="text-sm font-bold">Search<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search institution…" className="mt-1 w-full sm:w-[200px]" style={{ minHeight: 44 }} /></label>
                   {(wilayatFilter !== "All" || institutionFilter !== "All" || search) && <button type="button" onClick={() => { setWilayatFilter("All"); setInstitutionFilter("All"); setSearch(""); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ minHeight: 44 }}>Clear filters</button>}
                 </div>
@@ -1758,8 +1786,8 @@ export default function App() {
                 <div className="mb-3 flex flex-wrap gap-4 text-sm"><span><strong>{category}</strong> · {activeCompPlan ? `${activeCompPlan.year} · Monthly · ${getHeaderBlocks(activeCompPlan).length} blocks` : "No plan"}</span>{user?.role !== "Auditor" && <><span>Completion <strong>{compGridStats.completion.toFixed(1)}%</strong></span><span>Audits <strong>{compGridStats.count}</strong></span></>}<span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-800">{dbLabel}</span></div>
                 {!activeCompPlan ? <p className="text-sm text-[var(--muted)]">Select or create a plan to see the grid.</p> : <>
                   <div className="mb-2 flex flex-wrap items-end gap-2">
-                    <label className="text-sm font-bold">Wilayat<select value={user?.wilayat ? user.wilayat : wilayatFilter} onChange={e => { if (user?.wilayat) return; setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={!!user?.wilayat} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}><option value="All">All Wilayat</option>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
-                    <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}><option value="All">All Institutions</option>{part2InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
+                    <label className="text-sm font-bold">Wilayat<select value={user?.wilayat ? user.wilayat : wilayatFilter} onChange={e => { if (user?.wilayat) return; setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={!!user?.wilayat} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}>{!isAuditor && <option value="All">All Wilayat</option>}{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
+                    <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}>{!isAuditor && <option value="All">All Institutions</option>}{part2InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
                     <label className="text-sm font-bold">Search<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search institution…" className="mt-1 w-full sm:w-[200px]" style={{ minHeight: 44 }} /></label>
                     {(wilayatFilter !== "All" || institutionFilter !== "All" || search) && <button type="button" onClick={() => { setWilayatFilter("All"); setInstitutionFilter("All"); setSearch(""); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ minHeight: 44 }}>Clear filters</button>}
                   </div>
@@ -1795,8 +1823,8 @@ export default function App() {
 
               {tab === "Comments" && <section className="card p-4"><h2 className="flex items-center gap-2 font-extrabold"><MessageSquare size={18} /> Comments — {category}</h2><p className="mt-1 text-sm text-[var(--muted)]">{dbLabel} {isAdmin ? "· Master/Admin sees all Wilayats" : `· Only ${user?.wilayat} comments`}</p>
                 <div className="mb-3 flex flex-wrap items-end gap-2">
-                  <label className="text-sm font-bold">Wilayat<select value={user?.wilayat ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.wilayat} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}><option value="All">All Wilayat</option>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
-                  <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}><option value="All">All Institutions</option>{part2InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
+                  <label className="text-sm font-bold">Wilayat<select value={user?.wilayat ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.wilayat} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}>{!isAuditor && <option value="All">All Wilayat</option>}{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
+                  <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}>{!isAuditor && <option value="All">All Institutions</option>}{part2InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
                   <label className="text-sm font-bold">Search<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search institution…" className="mt-1 w-full sm:w-[200px]" style={{ minHeight: 44 }} /></label>
                   {(wilayatFilter !== "All" || institutionFilter !== "All" || search) && <button type="button" onClick={() => { setWilayatFilter("All"); setInstitutionFilter("All"); setSearch(""); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ minHeight: 44 }}>Clear filters</button>}
                 </div>

@@ -938,8 +938,8 @@ export default function App() {
   const isAdmin = isMaster || isAdminRole;
   const isAuditor = user?.role === "Auditor";
   const headerRoleText = isMaster ? "Master" : isAdminRole ? "Admin — Nursing Service Department" : `${user?.label} — Wilayat`;
-  const tabs = isAuditor ? ["Audit Grid", "Guide"] : ["Dashboard", "Audit Grid", "Comments", "Guide", ...(isAdmin ? ["Plans", "Control Panel"] : [])];
-  useEffect(() => { if (user && (user as any).role === "Auditor") { if (tab === "Dashboard") setTab("Audit Grid"); if (wilayatFilter === "All") setWilayatFilter(""); if (institutionFilter === "All") setInstitutionFilter(""); } }, [user]);
+  const tabs = isAuditor ? ["Dashboard", "Audit Grid", "Guide"] : ["Dashboard", "Audit Grid", "Comments", "Guide", ...(isAdmin ? ["Plans", "Control Panel"] : [])];
+  useEffect(() => { if (user && (user as any).role === "Auditor") { if (wilayatFilter === "All") setWilayatFilter(""); if (institutionFilter === "All") setInstitutionFilter(""); } }, [user]);
   const [auditorNavKey, setAuditorNavKey] = useState("");
   const auditorNavPrevRef = React.useRef({ part, topic, category });
   useEffect(() => { if (user?.role !== "Auditor") { auditorNavPrevRef.current = { part, topic, category }; return; } const prev = auditorNavPrevRef.current; if (prev.part !== part || prev.topic !== topic || prev.category !== category) { setWilayatFilter(""); setInstitutionFilter(""); setSearch(""); setSelectedCell(null); } auditorNavPrevRef.current = { part, topic, category }; }, [part, topic, category, user]);
@@ -1505,12 +1505,13 @@ export default function App() {
     <div className="noprint border-b border-[var(--teal2)] bg-[var(--teal)]">
       <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-2 px-4 py-2.5">
         <div className="flex gap-2">
-          <button onClick={() => { setPart("1"); setTab(isAuditor ? "Audit Grid" : "Dashboard"); setSelectedCell(null); if (isAuditor) { setWilayatFilter(""); setInstitutionFilter(""); setSearch(""); } }} aria-pressed={part === "1"} className={`rounded-full px-4 py-2 text-sm font-black ${part === "1" ? "bg-white text-[var(--teal)]" : "bg-white/15 border border-white/40 text-white hover:bg-white/25"}`}>Part 1 — Documentation</button>
-          <button onClick={() => { setPart("2"); setTab(isAuditor ? "Audit Grid" : "Dashboard"); setSelectedCell(null); if (isAuditor) { setWilayatFilter(""); setInstitutionFilter(""); setSearch(""); } }} aria-pressed={part === "2"} className={`rounded-full px-4 py-2 text-sm font-black ${part === "2" ? "bg-white text-[var(--teal)]" : "bg-white/15 border border-white/40 text-white hover:bg-white/25"}`}>Part 2 — Competency</button>
+          <button onClick={() => { setTab("Dashboard"); setSelectedCell(null); }} aria-pressed={tab === "Dashboard"} className={`rounded-full px-4 py-2 text-sm font-black ${tab === "Dashboard" ? "bg-white text-[var(--teal)]" : "bg-white/15 border border-white/40 text-white hover:bg-white/25"}`}><BarChart3 className="mr-1 inline" size={16} />Dashboard</button>
+          <button onClick={() => { setPart("1"); setTab("Audit Grid"); setSelectedCell(null); if (isAuditor) { setWilayatFilter(""); setInstitutionFilter(""); setSearch(""); } }} aria-pressed={part === "1"} className={`rounded-full px-4 py-2 text-sm font-black ${part === "1" ? "bg-white text-[var(--teal)]" : "bg-white/15 border border-white/40 text-white hover:bg-white/25"}`}>Part 1 — Documentation</button>
+          <button onClick={() => { setPart("2"); setTab("Audit Grid"); setSelectedCell(null); if (isAuditor) { setWilayatFilter(""); setInstitutionFilter(""); setSearch(""); } }} aria-pressed={part === "2"} className={`rounded-full px-4 py-2 text-sm font-black ${part === "2" ? "bg-white text-[var(--teal)]" : "bg-white/15 border border-white/40 text-white hover:bg-white/25"}`}>Part 2 — Competency</button>
         </div>
         <div className="ml-2 hidden h-6 w-px bg-[var(--line)] sm:block" />
         {!isAuditor && <nav className="no-scrollbar flex flex-nowrap gap-1 overflow-x-auto sm:flex-wrap sm:overflow-visible">
-          {tabs.map(t => (
+          {tabs.filter(t => t !== "Dashboard").map(t => (
             <button key={t} onClick={() => setTab(t)} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-bold ${tab === t ? "bg-white text-[var(--teal)]" : "bg-white/15 border border-white/40 text-white hover:bg-white/25"}`}>{t}</button>
           ))}
         </nav>}
@@ -1529,6 +1530,53 @@ export default function App() {
   } else if (isAuditor && auditorNavKey === "") {
     setAuditorNavKey(_auditorNavKeyNow);
   }
+
+  // NEW MAIN DASHBOARD — always opens after login (login + session restore set tab="Dashboard").
+  // Shows Part 1 AND Part 2 statistics together, for every role. Exports stay Admin-only.
+  const MainDashboard = (
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-xl font-black"><BarChart3 size={20} /> Main Dashboard</h2>
+          <p className="mt-1 text-sm text-[var(--muted)]">All statistics — Part 1 Documentation &amp; Part 2 Competency. {isAuditor ? "Read-only statistics." : "Use the buttons below to jump to an Audit Grid."}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => { setPart("1"); setTab("Audit Grid"); }} className="rounded-full bg-[var(--teal)] px-4 py-2 text-sm font-black text-white">Part 1 — Audit Grid</button>
+          <button type="button" onClick={() => { setPart("2"); setTab("Audit Grid"); }} className="rounded-full bg-[var(--blue)] px-4 py-2 text-sm font-black text-white">Part 2 — Audit Grid</button>
+        </div>
+      </div>
+
+      {/* ---------- PART 1 ---------- */}
+      <div className="mt-5 border-t pt-4">
+        <h3 className="text-lg font-black">Part 1 — Documentation · {topic}</h3>
+        <div className="mt-4 flex flex-wrap gap-3">
+          {isAdmin ? <button style={{display: isAuditor ? "none" : undefined}} data-export="1" onClick={exportPart1StatsExcel} className="flex items-center gap-2 rounded-xl bg-[var(--teal)] px-6 py-3 text-sm font-black text-white shadow-md"><Download size={18} />Export Part 1 Statistics Excel</button>
+          : <button style={{display: isAuditor ? "none" : undefined}} data-export="1" onClick={exportPart1StatsExcel} className="flex items-center gap-2 rounded-xl bg-[var(--teal)] px-6 py-3 text-sm font-black text-white shadow-md"><Download size={18} />Export My Statistics Excel</button>}
+          <span className="self-center text-xs text-[var(--muted)]">{dbLabel} • Asia/Muscat • real .xlsx</span>
+        </div>
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <section className="card p-4 lg:col-span-2"><h2 className="flex items-center gap-2 font-extrabold"><BarChart3 size={18} /> Summary — {topic}</h2><div className="mt-3 grid gap-3 sm:grid-cols-2"> <div className="rounded-xl bg-[var(--surface2)] p-3"><div className="text-xs text-[var(--muted)]">Completion</div><div className="text-xl font-black">{gridStats.completion.toFixed(1)}%</div></div><div className="rounded-xl bg-[var(--surface2)] p-3"><div className="text-xs text-[var(--muted)]">Audits</div><div className="text-xl font-black">{gridStats.count}</div></div><div className="rounded-xl bg-[var(--surface2)] p-3"><div className="text-xs text-[var(--muted)]">Average</div><div className="text-xl font-black">{gridStats.avg ? gridStats.avg.toFixed(2) + "%" : "—"}</div></div><div className="rounded-xl bg-[var(--surface2)] p-3"><div className="text-xs text-[var(--muted)]">Missing</div><div className="text-xl font-black">{gridStats.missing}</div></div></div></section>
+          <section className="card p-4"><h3 className="font-bold">Sync status</h3><p className="mt-2 text-sm"><strong>Last sync:</strong> {lastSyncAt ? formatMuscat(lastSyncAt) : "—"}</p><p className="mt-1 text-sm"><strong>Supabase connected:</strong> {isSupabaseConfigured && supabaseConnected ? "Yes" : "No"}{isSupabaseConfigured && !supabaseConnected && supabaseReason ? ` — ${supabaseReason}` : ""}</p><p className="mt-1 text-sm"><strong>Rows loaded:</strong> {syncRowsLoaded}</p>{isSupabaseConfigured && !supabaseConnected && <button type="button" onClick={manualRefresh} disabled={refreshing} className="mt-3 rounded-lg bg-red-600 px-3 py-2 text-sm font-bold text-white">Retry sync</button>}<p className="mt-2 text-xs text-[var(--muted)]">{dbLabel}</p></section>
+        </div>
+        <div className="mt-4"><h3 className="font-extrabold">By Wilayat — {topic}</h3><div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{part1WilayatStats.map(s => <div key={s.wilayat} className="card p-4"><div className="flex items-center justify-between"><h4 className="font-extrabold">{s.wilayat}</h4><span className="text-xs text-[var(--muted)]">{s.institutions} institutions</span></div><div className="mt-3 grid grid-cols-2 gap-2 text-sm"><div className="rounded-xl bg-[var(--surface2)] p-2"><div className="text-xs text-[var(--muted)]">Completion</div><div className="text-lg font-black">{s.completion.toFixed(1)}%</div></div><div className="rounded-xl bg-[var(--surface2)] p-2"><div className="text-xs text-[var(--muted)]">Audits</div><div className="text-lg font-black">{s.count}</div></div><div className="rounded-xl bg-[var(--surface2)] p-2"><div className="text-xs text-[var(--muted)]">Average</div><div className="text-lg font-black">{s.avg ? s.avg.toFixed(2) + "%" : "—"}</div></div><div className="rounded-xl bg-[var(--surface2)] p-2"><div className="text-xs text-[var(--muted)]">Missing</div><div className="text-lg font-black">{s.missing}</div></div></div></div>)}</div></div>
+      </div>
+
+      {/* ---------- PART 2 ---------- */}
+      <div className="mt-6 border-t pt-4">
+        <h3 className="text-lg font-black">Part 2 — Competency · {category}</h3>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button style={{display: isAuditor ? "none" : undefined}} data-export="1" onClick={exportPart2StatsExcel} className="flex items-center gap-2 rounded-xl bg-[var(--teal)] px-6 py-3 text-sm font-black text-white shadow-md"><Download size={18} />Export Part 2 Statistics Excel</button>
+          <button style={{display: isAuditor ? "none" : undefined}} data-export="1" onClick={exportCompPlanWord} className="flex items-center gap-2 rounded-xl bg-[var(--blue)] px-6 py-3 text-sm font-black text-white shadow-md"><Download size={18} />Export Competency Plan to Word</button>
+          <span className="self-center text-xs text-[var(--muted)]">{dbLabel} • real .xlsx</span>
+        </div>
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <section className="card p-4 lg:col-span-2"><h2 className="flex items-center gap-2 font-extrabold"><BarChart3 size={18} /> Summary — {category}</h2><div className="mt-3 grid gap-3 sm:grid-cols-2"><div className="rounded-xl bg-[var(--surface2)] p-3"><div className="text-xs text-[var(--muted)]">Completion</div><div className="text-xl font-black">{compGridStats.completion.toFixed(1)}%</div></div><div className="rounded-xl bg-[var(--surface2)] p-3"><div className="text-xs text-[var(--muted)]">Audits (blocks)</div><div className="text-xl font-black">{compGridStats.count}</div></div><div className="rounded-xl bg-[var(--surface2)] p-3"><div className="text-xs text-[var(--muted)]">Average</div><div className="text-xl font-black">{compGridStats.avg ? compGridStats.avg.toFixed(2) + "%" : "—"}</div></div><div className="rounded-xl bg-[var(--surface2)] p-3"><div className="text-xs text-[var(--muted)]">Missing</div><div className="text-xl font-black">{compGridStats.missing}</div></div></div></section>
+          <section className="card p-4"><h3 className="font-bold">Blocks</h3><p className="mt-2 text-sm">Part 2 uses block system: same procedure in consecutive months = one block, one score per block.</p><div className="mt-3 border-t pt-3"><h4 className="font-bold">Sync status</h4><p className="mt-1 text-sm"><strong>Last sync:</strong> {lastSyncAt ? formatMuscat(lastSyncAt) : "—"}</p><p className="mt-1 text-sm"><strong>Supabase connected:</strong> {isSupabaseConfigured && supabaseConnected ? "Yes" : "No"}{isSupabaseConfigured && !supabaseConnected && supabaseReason ? ` — ${supabaseReason}` : ""}</p><p className="mt-1 text-sm"><strong>Rows loaded:</strong> {syncRowsLoaded}</p>{isSupabaseConfigured && !supabaseConnected && <button type="button" onClick={manualRefresh} disabled={refreshing} className="mt-3 rounded-lg bg-red-600 px-3 py-2 text-sm font-bold text-white">Retry sync</button>}</div></section>
+        </div>
+        <div className="mt-4"><h3 className="font-extrabold">By Wilayat — {category}</h3>{!activeCompPlan ? <p className="mt-2 text-sm text-[var(--muted)]">No plan yet for this category.</p> : <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{compWilayatStats.map(s => <div key={s.wilayat} className="card p-4"><div className="flex items-center justify-between"><h4 className="font-extrabold">{s.wilayat}</h4><span className="text-xs text-[var(--muted)]">{s.institutions} institutions</span></div><div className="mt-3 grid grid-cols-2 gap-2 text-sm"><div className="rounded-xl bg-[var(--surface2)] p-2"><div className="text-xs text-[var(--muted)]">Completion</div><div className="text-lg font-black">{s.completion.toFixed(1)}%</div></div><div className="rounded-xl bg-[var(--surface2)] p-2"><div className="text-xs text-[var(--muted)]">Audits</div><div className="text-lg font-black">{s.count}</div></div><div className="rounded-xl bg-[var(--surface2)] p-2"><div className="text-xs text-[var(--muted)]">Average</div><div className="text-lg font-black">{s.avg ? s.avg.toFixed(2) + "%" : "—"}</div></div><div className="rounded-xl bg-[var(--surface2)] p-2"><div className="text-xs text-[var(--muted)]">Missing</div><div className="text-lg font-black">{s.missing}</div></div></div></div>)}</div>}</div>
+      </div>
+    </div>
+  );
 
   return (
     <div data-safe-area-inset-root style={{ boxSizing: "border-box", paddingTop: "var(--safe-area-inset-top)", minHeight: "100vh", background: "var(--bg)" }} className="overflow-x-clip">
@@ -1585,6 +1633,7 @@ export default function App() {
             {liveToast && <div role="status" className="mb-4 flex items-start justify-between gap-2 rounded-xl border border-[var(--teal)] bg-[var(--surface)] p-3 text-sm font-bold shadow"><span>{liveToast}</span><button type="button" onClick={() => setLiveToast(null)} aria-label="Dismiss notification" className="shrink-0 rounded-full border px-2 py-0.5 text-xs">Dismiss</button></div>}
 
             {backendError && <div className="mb-4 rounded-xl bg-[var(--red)] p-3 text-sm font-bold">{backendError}</div>}
+            {tab === "Dashboard" && MainDashboard}
 
             {tab === "Control Panel" && isAdmin && (
               <section>
@@ -1619,7 +1668,7 @@ export default function App() {
 
             {tab === "Guide" && <section className="mx-auto max-w-[720px]"><div className="card p-4 sm:p-6"><h2 className="text-[clamp(1.4rem,5vw,1.9rem)] font-black leading-tight">Wilayat Quick Guide — How to Enter Scores on Your Phone</h2><p className="mt-2 text-[15px] text-[var(--muted)]">Simple steps for Wilayat users on a small phone.</p><div className="mt-5 space-y-5 text-[16px] leading-[1.5]"><div className="rounded-xl border bg-[var(--surface2)] p-4"><p className="font-black">Step 1: Open shared link</p><p className="mt-2">Open shared link on phone, log in with Wilayat account, e.g. suhar / suhar123. If no Refresh button, pull down to refresh.</p></div><div className="rounded-xl border p-4"><p className="font-black">Step 2: Choose Part</p><p>Choose Part 1 or Part 2 at top.</p></div><div className="rounded-xl border p-4"><p className="font-black">Step 3: Year and Topic/Category</p><p>Choose Year and Topic or Category — e.g. 2027 + Crash Cart.</p></div><div className="rounded-xl border p-4"><p className="font-black">Step 4: Audit Grid months</p><p>Swipe sideways to see months Jan-Dec. Turn ON Single month view for easiest entry.</p></div><div className="rounded-xl border p-4"><p className="font-black">Step 5: Tap a cell</p><p>Tap a cell, e.g. Saham Hospital • Jan. Bottom sheet opens: Score 0-100 or NA, Your Name mandatory, Comment optional, Save.</p></div><div className="rounded-xl border p-4"><p className="font-black">Step 6: Refresh</p><p>Tap Refresh at top to see latest scores from other Wilayats. Live status shows updated time. Supabase sync: Phone A saves → Phone B taps Refresh → sees score.</p></div></div><pre className="mt-4 whitespace-pre-wrap break-words text-[14px] bg-[var(--surface2)] p-3 rounded-xl">{GUIDE_TEXT}</pre></div></section>}
 
-            {tab !== "Control Panel" && tab !== "Guide" && tab !== "Plans" && part === "1" && <>
+            {tab !== "Control Panel" && tab !== "Guide" && tab !== "Plans" && tab !== "Dashboard" && part === "1" && <>
               <section className="card mb-4 p-3 sm:p-4">
                 <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
                   <div><label className="text-xs font-bold uppercase text-[var(--muted)]">Topic</label><div className="mt-1 flex flex-wrap gap-1">{TOPICS.map(t => <button key={t} onClick={() => { setTopic(t); setPlanId(""); if (isAuditor) { setWilayatFilter(""); setInstitutionFilter(""); setSearch(""); } }} className={`rounded-full px-3 py-1.5 text-sm font-bold ${topic === t ? "bg-[var(--teal)] text-white" : "border border-[var(--line)]"}`}>{t}</button>)}</div></div>
@@ -1709,7 +1758,7 @@ export default function App() {
               </section>}
             </>}
 
-            {tab !== "Control Panel" && tab !== "Guide" && tab !== "Plans" && part === "2" && <>
+            {tab !== "Control Panel" && tab !== "Guide" && tab !== "Plans" && tab !== "Dashboard" && part === "2" && <>
               <section className="card mb-4 p-3 sm:p-4">
                 <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
                   <div><label className="text-xs font-bold uppercase text-[var(--muted)]">Category</label><div className="mt-1 flex flex-wrap gap-1">{CATEGORIES.map(c => <button key={c} onClick={() => { setCategory(c); setCompPlanId(""); if (isAuditor) { setWilayatFilter(""); setInstitutionFilter(""); setSearch(""); } }} className={`rounded-full px-3 py-1.5 text-sm font-bold ${category === c ? "bg-[var(--teal)] text-white" : "border border-[var(--line)]"}`}>{c}</button>)}</div></div>

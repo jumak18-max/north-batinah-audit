@@ -852,6 +852,7 @@ export default function App() {
 
   const isScoreValid = (v: string) => { const t = v.trim().toUpperCase(); if (t === "") return false; if (t === "NA") return true; const n = Number(t); return !isNaN(n) && n >= 0 && n <= 100; };
   const isNameValid = (v: string) => v.trim().length >= 2;
+  const isCommentValid = (v: string) => v.trim().length >= 2;
 
   async function saveCell() {
     if (!selectedCell || !user) return;
@@ -859,6 +860,7 @@ export default function App() {
     const nameVal = auditorNameInput.trim();
     if (!isScoreValid(scoreInput)) { setLiveToast("Score is mandatory: enter 0–100 or NA."); return; }
     if (!isNameValid(auditorNameInput)) { setLiveToast("Auditor Name is mandatory: enter at least 2 characters."); return; }
+    if (!isCommentValid(commentInput)) { setLiveToast("Comment is mandatory: explain the score / finding."); return; }
     setBusy(true); setSaveMsg(""); lastSaveAtRef.current = Date.now();
     const nowIso = new Date().toISOString();
     if (selectedCell.part === "2") {
@@ -1926,15 +1928,16 @@ export default function App() {
                         />
                         <span className="mt-1 block text-[11px] text-[var(--muted)]">Mandatory — will be shown as Audited by</span>
                       </label>
-                      <label className="block text-sm font-bold">Comment <span className="text-[var(--muted)]">(Optional)</span>
-                        <textarea value={commentInput} disabled={isReadOnly} readOnly={isReadOnly} onChange={e => setCommentInput(e.target.value)} rows={3} placeholder="Add a comment for this audit... (optional)" className="mt-1 w-full" style={{ fontSize: 16, minHeight: 80 }} />
+                      <label className="block text-sm font-bold">Comment <span className="text-red-600">* Mandatory</span>
+                        <textarea value={commentInput} disabled={isReadOnly} readOnly={isReadOnly} onChange={e => setCommentInput(e.target.value)} rows={3} placeholder="Add a comment for this audit..." className={`mt-1 w-full ${!isCommentValid(commentInput) && commentInput !== "" ? "border-red-500" : ""}`} style={{ fontSize: 16, minHeight: 80 }} />
+                        <span className="mt-1 block text-[11px] text-[var(--muted)]">Mandatory — explain the score / finding</span>
                       </label>
                     </div>
                     <div className="mt-4 flex flex-wrap gap-2">
                       {isReadOnly ? (
                         <button type="button" onClick={() => setIsReadOnly(false)} disabled={busy} className="rounded-lg bg-[var(--teal)] px-5 py-3 text-sm font-black text-white disabled:opacity-50" style={{ minHeight: 48, touchAction: 'manipulation', cursor: 'pointer' }}><Pencil className="mr-1 inline" size={16} />Edit audit</button>
                       ) : (
-                        <button type="button" onClick={saveCell} disabled={busy || !isScoreValid(scoreInput) || !isNameValid(auditorNameInput)} className="rounded-lg bg-[var(--teal)] px-5 py-3 text-sm font-black text-white disabled:opacity-50" style={{ minHeight: 48, touchAction: 'manipulation', cursor: 'pointer' }}><CheckCircle2 className="mr-1 inline" size={16} />{busy ? "Saving…" : "Save audit"}</button>
+                        <button type="button" onClick={saveCell} disabled={busy || !isScoreValid(scoreInput) || !isNameValid(auditorNameInput) || !isCommentValid(commentInput)} className="rounded-lg bg-[var(--teal)] px-5 py-3 text-sm font-black text-white disabled:opacity-50" style={{ minHeight: 48, touchAction: 'manipulation', cursor: 'pointer' }}><CheckCircle2 className="mr-1 inline" size={16} />{busy ? "Saving…" : "Save audit"}</button>
                       )}
                       <button type="button" onClick={() => { setSelectedCell(null); setIsReadOnly(false); }} disabled={busy} className="rounded-lg border px-4 py-3 font-bold" style={{ minHeight: 48, touchAction: 'manipulation', cursor: 'pointer' }}>{isReadOnly ? "Exit" : "Cancel"}</button>
                       {!isReadOnly && <button type="button" onClick={deleteScore} disabled={busy} className="rounded-lg border border-red-300 px-3 py-3 font-bold text-red-700" style={{ minHeight: 48, touchAction: 'manipulation' }}><Trash2 className="mr-1 inline" size={16} />Remove</button>}

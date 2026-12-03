@@ -375,6 +375,7 @@ export default function App() {
   const [newCompPlan, setNewCompPlan] = useState({ category: CATEGORIES[0] as string, year: 2027, procedures: Array(12).fill(null) as (string | null)[], feedback: Array(12).fill(false) as boolean[] });
   const [compProcSearch, setCompProcSearch] = useState<(string | undefined)[]>(Array(12).fill(undefined as any));
   const [openProcIdx, setOpenProcIdx] = useState<number | null>(null);
+  const [editingPlanId, setEditingPlanId] = useState("");
   const [editingCompPlanId, setEditingCompPlanId] = useState("");
   const setCompMonth = (idx: number, kind: "skip" | "feedback" | "procedure", proc?: string) => {
     setNewCompPlan(prev => {
@@ -732,6 +733,8 @@ export default function App() {
   const prevTabRef = (globalThis as any).__prevTabRef || ((globalThis as any).__prevTabRef = { current: "" });
   useEffect(() => {
     if (tab === "Plans" && prevTabRef.current !== "Plans") {
+      setEditingPlanId("");
+      setNewPlan({ topic: TOPICS[0], year: 2027, frequency: "Monthly" });
       setEditingCompPlanId("");
       setCompProcSearch(Array(12).fill(undefined as any)); setOpenProcIdx(null);
       setNewCompPlan(prev => ({ ...prev, procedures: Array(12).fill(null) as (string | null)[], feedback: Array(12).fill(false) as boolean[] }));
@@ -1094,6 +1097,7 @@ export default function App() {
     recentlyDeletedRef.current.set(delKey, Date.now());
     // Remove from local state immediately (all matching keys, not just id)
     setPlans(prev => prev.filter(x => `${x.topic}||${x.year}` !== delKey));
+    if (editingPlanId === plan.id) { setEditingPlanId(""); setNewPlan({ topic: TOPICS[0], year: 2027, frequency: "Monthly" }); }
     setScores(prev => prev.filter(s => !(s.topic === plan.topic && s.year === plan.year) && s.planId !== plan.id));
     // Save tombstone to Supabase so other devices and future logins respect it
     try {
@@ -1281,27 +1285,43 @@ export default function App() {
     e.preventDefault(); setBusy(true);
     try {
       const value = { topic: newPlan.topic, year: newPlan.year, frequency: newPlan.frequency || "Monthly", periods: periodsForFrequency(newPlan.frequency || "Monthly"), active: true };
-      const newId = `plan-${Date.now()}`;
+      const editing = !!editingPlanId;
+      const newId = editing ? editingPlanId : `plan-${Date.now()}`;
       const newP: Plan = { id: newId, ...value };
       const key = `${value.topic}||${value.year}`;
       // If this key was previously deleted, clear its tombstone so it doesn't re-delete on refresh
-      setPlanTombstones(prev => {
-        if (!prev.includes(key)) return prev;
-        const next = prev.filter(k => k !== key);
-        try { localStorage.setItem('audit_tombstones_plans', JSON.stringify(next)); } catch {}
-        return next;
-      });
-      recentlyDeletedRef.current.delete(newId);
-      recentlyDeletedRef.current.delete(key);
-      try {
-        const tombId = `audit_tombstones_plan_${value.topic.replace(/\s+/g,'_')}_${value.year}`;
-        await supabaseDelete(tombId);
-      } catch {}
-      setPlans(prev => [...prev.filter(p => !(p.topic === value.topic && p.year === value.year)), newP]);
+      if (!editing) {
+        setPlanTombstones(prev => {
+          if (!prev.includes(key)) return prev;
+          const next = prev.filter(k => k !== key);
+          try { localStorage.setItem('audit_tombstones_plans', JSON.stringify(next)); } catch {}
+          return next;
+        });
+        recentlyDeletedRef.current.delete(newId);
+        recentlyDeletedRef.current.delete(key);
+        try {
+          const tombId = `audit_tombstones_plan_${value.topic.replace(/\s+/g,'_')}_${value.year}`;
+          await supabaseDelete(tombId);
+        } catch {}
+      }
+      if (editing) setPlans(prev => prev.map(x => x.id === newId ? newP : x));
+      else setPlans(prev => [...prev.filter(p => !(p.topic === value.topic && p.year === value.year)), newP]);
       lastSaveAtRef.current = Date.now();
       await syncSaveFirst(`audit_plans_${newId}`, { id: newId, ...value });
-      try { await api("records.create", { collection: "audit_plans", value, idempotency_key: `plan-${newPlan.topic}-${newPlan.year}-${Date.now()}` }); } catch {}
-      setLiveToast("Plan created and set as active."); setTopic(newPlan.topic);
+      try { if (editing) await api("records.replace", { collection: "audit_plans", id: newId, value }); else await api("records.create", { collection: "audit_plans", value, idempotency_key: `plan-${newPlan.topic}-${newPlan.year}-${Date.now()}` }); } catch {}
+      if (editing) {
+        // Scores that no longer match the edited plan (topic / year / period dropped by new frequency) are cleared — same rule as Part 2.
+        const staleScores = scores.filter(s => {
+          if (s.planId === newId) return s.topic !== value.topic || s.year !== value.year || !value.periods.includes(s.period);
+          return s.topic === value.topic && s.year === value.year && !value.periods.includes(s.period);
+        });
+        if (staleScores.length) {
+          setScores(prev => prev.filter(s => !staleScores.some(x => x.id === s.id)));
+          for (const s of staleScores) { try { await supabaseDelete(`audit_scores_${s.id}`); } catch {} try { await api("records.delete", { collection: "audit_scores", id: s.id }); } catch {} }
+          setLiveToast(`Part 1 plan updated — ${staleScores.length} score(s) cleared: plan no longer matches (topic / year / frequency).`);
+        } else setLiveToast("Part 1 plan updated.");
+      } else setLiveToast("Plan created and set as active.");
+      setTopic(newPlan.topic); setEditingPlanId("");
     } catch (err: any) { setSaveMsg(`Could not create plan: ${err.message}`); }
     setBusy(false);
   }
@@ -1843,8 +1863,8 @@ export default function App() {
             {tab === "Plans" && isAdmin && <section className="card p-4">
               <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-xl font-black">Plans</h2><p className="mt-1 text-sm text-[var(--muted)]">Create Monthly plans (Jan-Dec). Plans are saved to the shared audit_data table — only the changed plan row is upserted. {dbLabel}</p></div><button type="button" onClick={restoreAllDeletedPlans} className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100">Restore deleted / Clear tombstones ({planTombstones.length + compPlanTombstones.length})</button></div>
               <div className="mt-4 grid gap-4 lg:grid-cols-2">
-                <form onSubmit={createPlan} className="rounded-xl border p-4"><h3 className="font-extrabold">Create Part 1 plan</h3><label className="mt-3 block text-sm font-bold">Topic<select value={newPlan.topic} onChange={e => setNewPlan({ ...newPlan, topic: e.target.value })} className="mt-1 w-full">{TOPICS.map(t => <option key={t} value={t}>{t}</option>)}</select></label><label className="mt-3 block text-sm font-bold">Year<select value={newPlan.year} onChange={e => setNewPlan({ ...newPlan, year: Number(e.target.value) })} className="mt-1 w-full">{Array.from({ length: 14 }, (_, k) => 2027 + k).map(y => <option key={y} value={y}>{y}</option>)}</select></label><label className="mt-3 block text-sm font-bold">Frequency<select value={newPlan.frequency} onChange={e => setNewPlan({ ...newPlan, frequency: e.target.value })} className="mt-1 w-full"><option value="Monthly">Monthly — 12 blocks</option><option value="Every 2 months">Every 2 months — 6 blocks</option><option value="Every 3 months">Every 3 months — 4 blocks</option><option value="Every 4 months">Every 4 months — 3 blocks</option><option value="Every 6 months">Every 6 months — 2 blocks</option></select></label><div className="mt-2 rounded-lg border bg-[var(--surface2)] p-2"><p className="text-xs font-bold uppercase text-[var(--muted)]">Blocks — {blocksForFrequency(newPlan.frequency).length} times / year</p><div className="mt-1 flex flex-wrap gap-1">{blocksForFrequency(newPlan.frequency).map((b, i) => <span key={b} className="rounded-full border bg-white px-2 py-1 text-xs font-bold">Block {i + 1}: {b}</span>)}</div><p className="mt-1 text-xs text-[var(--muted)]">Grid will show {blocksForFrequency(newPlan.frequency).length} block columns: {blocksForFrequency(newPlan.frequency).join(" · ")}</p></div><button disabled={busy} className="mt-3 w-full rounded-lg bg-[var(--teal)] py-2.5 font-bold text-white disabled:opacity-50">Create Part 1 plan</button></form>
-                <form onSubmit={createCompPlan} className="rounded-xl border p-4"><h3 className="font-extrabold">{editingCompPlanId ? "Edit Part 2 plan" : "Create Part 2 plan"}</h3><label className="mt-3 block text-sm font-bold">Category<select value={newCompPlan.category} onChange={e => { setNewCompPlan({ ...newCompPlan, category: e.target.value, procedures: Array(12).fill(null) as (string | null)[], feedback: Array(12).fill(false) as boolean[] }); setCompProcSearch(Array(12).fill(undefined as any)); setOpenProcIdx(null); }} className="mt-1 w-full">{CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}</select></label><label className="mt-3 block text-sm font-bold">Year<select value={newCompPlan.year} onChange={e => { setNewCompPlan({ ...newCompPlan, year: Number(e.target.value), procedures: Array(12).fill(null) as (string | null)[], feedback: Array(12).fill(false) as boolean[] }); setCompProcSearch(Array(12).fill(undefined as any)); setOpenProcIdx(null); }} className="mt-1 w-full">{Array.from({ length: 14 }, (_, k) => 2027 + k).map(y => <option key={y} value={y}>{y}</option>)}</select></label><div className="mt-4 space-y-2"><p className="text-xs font-bold uppercase text-[var(--muted)]">Month by month — tap to open, type to filter inside the list</p>{MONTHS.map((m, i) => {
+                <form id="part1-plan-form" onSubmit={createPlan} className="rounded-xl border p-4"><h3 className="font-extrabold">{editingPlanId ? "Edit Part 1 plan" : "Create Part 1 plan"}</h3><label className="mt-3 block text-sm font-bold">Topic<select value={newPlan.topic} onChange={e => setNewPlan({ ...newPlan, topic: e.target.value })} className="mt-1 w-full">{TOPICS.map(t => <option key={t} value={t}>{t}</option>)}</select></label><label className="mt-3 block text-sm font-bold">Year<select value={newPlan.year} onChange={e => setNewPlan({ ...newPlan, year: Number(e.target.value) })} className="mt-1 w-full">{Array.from({ length: 14 }, (_, k) => 2027 + k).map(y => <option key={y} value={y}>{y}</option>)}</select></label><label className="mt-3 block text-sm font-bold">Frequency<select value={newPlan.frequency} onChange={e => setNewPlan({ ...newPlan, frequency: e.target.value })} className="mt-1 w-full"><option value="Monthly">Monthly — 12 blocks</option><option value="Every 2 months">Every 2 months — 6 blocks</option><option value="Every 3 months">Every 3 months — 4 blocks</option><option value="Every 4 months">Every 4 months — 3 blocks</option><option value="Every 6 months">Every 6 months — 2 blocks</option></select></label><div className="mt-2 rounded-lg border bg-[var(--surface2)] p-2"><p className="text-xs font-bold uppercase text-[var(--muted)]">Blocks — {blocksForFrequency(newPlan.frequency).length} times / year</p><div className="mt-1 flex flex-wrap gap-1">{blocksForFrequency(newPlan.frequency).map((b, i) => <span key={b} className="rounded-full border bg-white px-2 py-1 text-xs font-bold">Block {i + 1}: {b}</span>)}</div><p className="mt-1 text-xs text-[var(--muted)]">Grid will show {blocksForFrequency(newPlan.frequency).length} block columns: {blocksForFrequency(newPlan.frequency).join(" · ")}</p></div>{editingPlanId && <button type="button" onClick={() => { setEditingPlanId(""); setNewPlan({ topic: TOPICS[0], year: 2027, frequency: "Monthly" }); }} className="mt-3 w-full rounded-lg border py-2 font-bold">Cancel edit — back to Create</button>}<button disabled={busy} className="mt-3 w-full rounded-lg bg-[var(--teal)] py-2.5 font-bold text-white disabled:opacity-50">{editingPlanId ? "Save changes to Part 1 plan" : "Create Part 1 plan"}</button></form>
+                <form id="part2-plan-form" onSubmit={createCompPlan} className="rounded-xl border p-4"><h3 className="font-extrabold">{editingCompPlanId ? "Edit Part 2 plan" : "Create Part 2 plan"}</h3><label className="mt-3 block text-sm font-bold">Category<select value={newCompPlan.category} onChange={e => { setNewCompPlan({ ...newCompPlan, category: e.target.value, procedures: Array(12).fill(null) as (string | null)[], feedback: Array(12).fill(false) as boolean[] }); setCompProcSearch(Array(12).fill(undefined as any)); setOpenProcIdx(null); }} className="mt-1 w-full">{CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}</select></label><label className="mt-3 block text-sm font-bold">Year<select value={newCompPlan.year} onChange={e => { setNewCompPlan({ ...newCompPlan, year: Number(e.target.value), procedures: Array(12).fill(null) as (string | null)[], feedback: Array(12).fill(false) as boolean[] }); setCompProcSearch(Array(12).fill(undefined as any)); setOpenProcIdx(null); }} className="mt-1 w-full">{Array.from({ length: 14 }, (_, k) => 2027 + k).map(y => <option key={y} value={y}>{y}</option>)}</select></label><div className="mt-4 space-y-2"><p className="text-xs font-bold uppercase text-[var(--muted)]">Month by month — tap to open, type to filter inside the list</p>{MONTHS.map((m, i) => {
           const isFb = !!newCompPlan.feedback[i];
           const shown = isFb ? "Obtaining Feedback" : newCompPlan.procedures[i] ? newCompPlan.procedures[i]! : "Skipped";
           const q = (compProcSearch[i] ?? "").trim().toLowerCase();
@@ -1879,8 +1899,8 @@ export default function App() {
           </div>; })}</div>{editingCompPlanId && <button type="button" onClick={() => { setEditingCompPlanId(null); setCompProcSearch(Array(12).fill(undefined as any)); setOpenProcIdx(null); setNewCompPlan({ category: CATEGORIES[0] as string, year: 2027, procedures: Array(12).fill(null) as (string | null)[], feedback: Array(12).fill(false) as boolean[] }); }} className="mt-3 w-full rounded-lg border py-2 font-bold">Cancel edit — back to Create</button>}<button disabled={busy} className="mt-3 w-full rounded-lg bg-[var(--teal)] py-2.5 font-bold text-white disabled:opacity-50">{editingCompPlanId ? "Save changes to Part 2 plan" : "Create Part 2 plan"}</button></form>
               </div>
               <div className="mt-6 grid gap-4 lg:grid-cols-2">
-                <div><h3 className="font-extrabold">Part 1 plans ({plans.length})</h3><div className="mt-2 space-y-2 max-h-[320px] overflow-auto">{plans.map(p => <div key={p.id} className="flex items-center gap-2 rounded border p-2 text-sm"><span className="font-bold">{p.topic} · {p.year}</span><span className="text-xs text-[var(--muted)]">{p.active ? "Active" : "Deactivated"}</span><button type="button" onClick={() => togglePart1PlanActive(p)} className="rounded-full border px-2 py-1 text-xs font-bold">{p.active ? "Deactivate" : "Activate"}</button><button type="button" onClick={() => deletePart1Plan(p)} className="rounded-full border border-red-300 px-2 py-1 text-xs font-bold text-red-700">Delete</button><button type="button" onClick={() => { setTopic(p.topic); setPlanId(p.id); setTab("Audit Grid"); setPart("1"); }} className="rounded-full border px-2 py-1 text-xs font-bold">Open</button></div>)}</div></div>
-                <div><h3 className="font-extrabold">Part 2 plans ({compPlans.length})</h3><div className="mt-2 space-y-2 max-h-[320px] overflow-auto">{compPlans.map(p => <div key={p.id} className="flex items-center gap-2 rounded border p-2 text-sm"><span className="font-bold">{p.category} · {p.year}</span><span className="text-xs text-[var(--muted)]">{p.active ? "Active" : "Deactivated"} · {getBlocks(p).length} blocks</span><button type="button" onClick={() => toggleCompPlanActive(p)} className="rounded-full border px-2 py-1 text-xs font-bold">{p.active ? "Deactivate" : "Activate"}</button><button type="button" onClick={() => { setEditingCompPlanId(p.id); setCompProcSearch(Array(12).fill(undefined as any)); setOpenProcIdx(null); setNewCompPlan({ category: p.category, year: p.year, procedures: [...(p.procedures || Array(12).fill(null))], feedback: [...(p.feedback || Array(12).fill(false))] }); }} className="rounded-full border px-2 py-1 text-xs font-bold">Edit</button><button type="button" onClick={() => deleteCompPlan(p)} className="rounded-full border border-red-300 px-2 py-1 text-xs font-bold text-red-700">Delete</button><button type="button" onClick={() => { setCategory(p.category); setCompPlanId(p.id); setTab("Audit Grid"); setPart("2"); }} className="ml-auto rounded-full border px-2 py-1 text-xs font-bold">Open</button></div>)}</div></div>
+                <div><h3 className="font-extrabold">Part 1 plans ({plans.length})</h3><div className="mt-2 space-y-2 max-h-[320px] overflow-auto">{plans.map(p => <div key={p.id} className="flex items-center gap-2 rounded border p-2 text-sm"><span className="font-bold">{p.topic} · {p.year}</span><span className="text-xs text-[var(--muted)]">{p.active ? "Active" : "Deactivated"}</span><button type="button" onClick={() => togglePart1PlanActive(p)} className="rounded-full border px-2 py-1 text-xs font-bold">{p.active ? "Deactivate" : "Activate"}</button><button type="button" onClick={() => { setEditingPlanId(p.id); setNewPlan({ topic: p.topic, year: p.year, frequency: p.frequency || "Monthly" }); document.getElementById("part1-plan-form")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="rounded-full border px-2 py-1 text-xs font-bold">Edit</button><button type="button" onClick={() => deletePart1Plan(p)} className="rounded-full border border-red-300 px-2 py-1 text-xs font-bold text-red-700">Delete</button><button type="button" onClick={() => { setTopic(p.topic); setPlanId(p.id); setTab("Audit Grid"); setPart("1"); }} className="rounded-full border px-2 py-1 text-xs font-bold">Open</button></div>)}</div></div>
+                <div><h3 className="font-extrabold">Part 2 plans ({compPlans.length})</h3><div className="mt-2 space-y-2 max-h-[320px] overflow-auto">{compPlans.map(p => <div key={p.id} className="flex items-center gap-2 rounded border p-2 text-sm"><span className="font-bold">{p.category} · {p.year}</span><span className="text-xs text-[var(--muted)]">{p.active ? "Active" : "Deactivated"} · {getBlocks(p).length} blocks</span><button type="button" onClick={() => toggleCompPlanActive(p)} className="rounded-full border px-2 py-1 text-xs font-bold">{p.active ? "Deactivate" : "Activate"}</button><button type="button" onClick={() => { setEditingCompPlanId(p.id); setCompProcSearch(Array(12).fill(undefined as any)); setOpenProcIdx(null); setNewCompPlan({ category: p.category, year: p.year, procedures: [...(p.procedures || Array(12).fill(null))], feedback: [...(p.feedback || Array(12).fill(false))] }); document.getElementById("part2-plan-form")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="rounded-full border px-2 py-1 text-xs font-bold">Edit</button><button type="button" onClick={() => deleteCompPlan(p)} className="rounded-full border border-red-300 px-2 py-1 text-xs font-bold text-red-700">Delete</button><button type="button" onClick={() => { setCategory(p.category); setCompPlanId(p.id); setTab("Audit Grid"); setPart("2"); }} className="ml-auto rounded-full border px-2 py-1 text-xs font-bold">Open</button></div>)}</div></div>
               </div>
             </section>}
 

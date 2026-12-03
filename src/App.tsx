@@ -559,9 +559,7 @@ export default function App() {
       const effSecurity = newSecurity || security;
       const candidateUser = DEFAULT_USERS.find(u => u.username === sessionCandidate.username);
       if (candidateUser && sessionCandidate.sessionVersion === effSecurity.sessionVersion && !effSecurity.disabled.includes(candidateUser.username) && !(effSecurity.locked && candidateUser.role !== "Master")) {
-        setUser(candidateUser);
-        setUserSessionVersion(sessionCandidate.sessionVersion);
-        setTab("Dashboard");
+        setUser(candidateUser); setUserSessionVersion(sessionCandidate.sessionVersion); setTab(candidateUser.role === "Auditor" ? "Audit Grid" : "Dashboard");
       }
     }
     // De-duplicate by logical key, keeping the newest (last, after the
@@ -845,7 +843,7 @@ export default function App() {
     if (security.disabled.includes(matchedUser.username)) { setLoginError("This account has been disabled by Admin."); return; }
     if (security.locked && matchedUser.role !== "Master") { setLoginError("System locked by Master."); return; }
     if (security.accessCodeEnabled && accessCodeInput.trim() !== security.accessCode) { setLoginError("Incorrect Directorate Access Code."); return; }
-    setUser(matchedUser); setUserSessionVersion(security.sessionVersion); setTab("Dashboard"); setAccessCodeInput(""); setRecoveryInput(""); setLoginError("");
+    setUser(matchedUser); setUserSessionVersion(security.sessionVersion); setTab(matchedUser.role === "Auditor" ? "Audit Grid" : "Dashboard"); setAccessCodeInput(""); setRecoveryInput(""); setLoginError("");
     // Persist only username + sessionVersion on THIS device (never password, never Supabase).
     try { localStorage.setItem('audit_current_user', JSON.stringify({ username: matchedUser.username, sessionVersion: security.sessionVersion })); } catch {}
     await reloadRecords();
@@ -938,8 +936,8 @@ export default function App() {
   const isAdmin = isMaster || isAdminRole;
   const isAuditor = user?.role === "Auditor";
   const headerRoleText = isMaster ? "Master" : isAdminRole ? "Admin — Nursing Service Department" : `${user?.label} — Wilayat`;
-  const tabs = isAuditor ? ["Dashboard", "Audit Grid", "Guide"] : ["Dashboard", "Audit Grid", "Comments", "Guide", ...(isAdmin ? ["Plans", "Control Panel"] : [])];
-  useEffect(() => { if (user && (user as any).role === "Auditor") { if (wilayatFilter === "All") setWilayatFilter(""); if (institutionFilter === "All") setInstitutionFilter(""); } }, [user]);
+  const tabs = isAuditor ? ["Audit Grid", "Guide"] : ["Dashboard", "Audit Grid", "Comments", "Guide", ...(isAdmin ? ["Plans", "Control Panel"] : [])];
+  useEffect(() => { if (user && (user as any).role === "Auditor") { if (tab === "Dashboard") setTab("Audit Grid"); if (wilayatFilter === "All") setWilayatFilter(""); if (institutionFilter === "All") setInstitutionFilter(""); } }, [user]);
   const [auditorNavKey, setAuditorNavKey] = useState("");
   const auditorNavPrevRef = React.useRef({ part, topic, category });
   useEffect(() => { if (user?.role !== "Auditor") { auditorNavPrevRef.current = { part, topic, category }; return; } const prev = auditorNavPrevRef.current; if (prev.part !== part || prev.topic !== topic || prev.category !== category) { setWilayatFilter(""); setInstitutionFilter(""); setSearch(""); setSelectedCell(null); } auditorNavPrevRef.current = { part, topic, category }; }, [part, topic, category, user]);
@@ -1505,7 +1503,7 @@ export default function App() {
     <div className="noprint border-b border-[var(--teal2)] bg-[var(--teal)]">
       <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-2 px-4 py-2.5">
         <div className="flex gap-2">
-          <button onClick={() => { setTab("Dashboard"); setSelectedCell(null); }} aria-pressed={tab === "Dashboard"} className={`rounded-full px-4 py-2 text-sm font-black ${tab === "Dashboard" ? "bg-white text-[var(--teal)]" : "bg-white/15 border border-white/40 text-white hover:bg-white/25"}`}><BarChart3 className="mr-1 inline" size={16} />Dashboard</button>
+          {!isAuditor && <button onClick={() => { setTab("Dashboard"); setSelectedCell(null); }} aria-pressed={tab === "Dashboard"} className={`rounded-full px-4 py-2 text-sm font-black ${tab === "Dashboard" ? "bg-white text-[var(--teal)]" : "bg-white/15 border border-white/40 text-white hover:bg-white/25"}`}><BarChart3 className="mr-1 inline" size={16} />Dashboard</button>}
           <button onClick={() => { setPart("1"); setTab("Audit Grid"); setSelectedCell(null); if (isAuditor) { setWilayatFilter(""); setInstitutionFilter(""); setSearch(""); } }} aria-pressed={part === "1"} className={`rounded-full px-4 py-2 text-sm font-black ${part === "1" ? "bg-white text-[var(--teal)]" : "bg-white/15 border border-white/40 text-white hover:bg-white/25"}`}>Part 1 — Documentation</button>
           <button onClick={() => { setPart("2"); setTab("Audit Grid"); setSelectedCell(null); if (isAuditor) { setWilayatFilter(""); setInstitutionFilter(""); setSearch(""); } }} aria-pressed={part === "2"} className={`rounded-full px-4 py-2 text-sm font-black ${part === "2" ? "bg-white text-[var(--teal)]" : "bg-white/15 border border-white/40 text-white hover:bg-white/25"}`}>Part 2 — Competency</button>
         </div>
@@ -1532,7 +1530,7 @@ export default function App() {
   }
 
   // NEW MAIN DASHBOARD — always opens after login (login + session restore set tab="Dashboard").
-  // Shows Part 1 AND Part 2 statistics together, for every role. Exports stay Admin-only.
+  // Shows Part 1 AND Part 2 statistics together. Master / Admin ONLY — Auditor never lands here.
   const MainDashboard = (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -1632,7 +1630,7 @@ export default function App() {
             {liveToast && <div role="status" className="mb-4 flex items-start justify-between gap-2 rounded-xl border border-[var(--teal)] bg-[var(--surface)] p-3 text-sm font-bold shadow"><span>{liveToast}</span><button type="button" onClick={() => setLiveToast(null)} aria-label="Dismiss notification" className="shrink-0 rounded-full border px-2 py-0.5 text-xs">Dismiss</button></div>}
 
             {backendError && <div className="mb-4 rounded-xl bg-[var(--red)] p-3 text-sm font-bold">{backendError}</div>}
-            {tab === "Dashboard" && MainDashboard}
+            {tab === "Dashboard" && !isAuditor && MainDashboard}
 
             {tab === "Control Panel" && isAdmin && (
               <section>

@@ -766,9 +766,9 @@ export default function App() {
   const visibleWilayats = useMemo(() => { if (!user) return []; if (user.role !== "Wilayat") return wilayatFilter === "All" ? [...WILAYAT_ORDER] : [wilayatFilter]; return [user.wilayat]; }, [user, wilayatFilter]);
   const part1InstitutionOptions = useMemo(() => {
     const opts: string[] = [];
-    visibleWilayats.forEach(w => (effPart1[w] || []).forEach(inst => { const lbl = labelFor(w, inst); if (!opts.includes(lbl)) opts.push(lbl); }));
+    visibleWilayats.forEach(w => { if (wilayatFilter && wilayatFilter !== 'All' && w !== wilayatFilter) return; (effPart1[w] || []).forEach(inst => { const lbl = labelFor(w, inst); if (!opts.includes(lbl)) opts.push(lbl); }); });
     return opts.sort((a, b) => a.localeCompare(b));
-  }, [visibleWilayats, effPart1]);
+  }, [visibleWilayats, effPart1, wilayatFilter]);
   const visibleInstitutions = useMemo(() => {
     const list: { wilayat: string; institution: string }[] = [];
     visibleWilayats.forEach(w => (effPart1[w] || []).forEach(inst => {
@@ -935,8 +935,10 @@ export default function App() {
   const isMaster = user?.role === "Master";
   const isAdminRole = user?.role === "Admin";
   const isAdmin = isMaster || isAdminRole;
+  const isAuditor = user?.role === "Auditor";
   const headerRoleText = isMaster ? "Master" : isAdminRole ? "Admin — Nursing Service Department" : `${user?.label} — Wilayat`;
-  const tabs = ["Dashboard", "Audit Grid", "Comments", "Guide", ...(isAdmin ? ["Plans", "Control Panel"] : [])];
+  const tabs = isAuditor ? ["Audit Grid", "Guide"] : ["Dashboard", "Audit Grid", "Comments", "Guide", ...(isAdmin ? ["Plans", "Control Panel"] : [])];
+  useEffect(() => { if (user && (user as any).role === "Auditor") { if (tab === "Dashboard") setTab("Audit Grid"); if (wilayatFilter === "All") setWilayatFilter(""); if (institutionFilter === "All") setInstitutionFilter(""); } }, [user]);
 
   function statsFor(list: Score[]) { const nums = list.filter(s => s.score !== "NA" && s.score !== "").map(s => parseFloat(s.score)).filter(n => !isNaN(n)); return { count: list.length, avg: nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null }; }
   function statsForComp(list: CompScore[]) { const nums = list.filter(s => s.score !== "NA" && s.score !== "").map(s => parseFloat(s.score)).filter(n => !isNaN(n)); return { count: list.length, avg: nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null }; }
@@ -1499,15 +1501,15 @@ export default function App() {
     <div className="noprint border-b border-[var(--teal2)] bg-[var(--teal)]">
       <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-2 px-4 py-2.5">
         <div className="flex gap-2">
-          <button onClick={() => { setPart("1"); setTab("Dashboard"); setSelectedCell(null); }} aria-pressed={part === "1"} className={`rounded-full px-4 py-2 text-sm font-black ${part === "1" ? "bg-white text-[var(--teal)]" : "bg-white/15 border border-white/40 text-white hover:bg-white/25"}`}>Part 1 — Documentation</button>
-          <button onClick={() => { setPart("2"); setTab("Dashboard"); setSelectedCell(null); }} aria-pressed={part === "2"} className={`rounded-full px-4 py-2 text-sm font-black ${part === "2" ? "bg-white text-[var(--teal)]" : "bg-white/15 border border-white/40 text-white hover:bg-white/25"}`}>Part 2 — Competency</button>
+          <button onClick={() => { setPart("1"); setTab(isAuditor ? "Audit Grid" : "Dashboard"); setSelectedCell(null); }} aria-pressed={part === "1"} className={`rounded-full px-4 py-2 text-sm font-black ${part === "1" ? "bg-white text-[var(--teal)]" : "bg-white/15 border border-white/40 text-white hover:bg-white/25"}`}>Part 1 — Documentation</button>
+          <button onClick={() => { setPart("2"); setTab(isAuditor ? "Audit Grid" : "Dashboard"); setSelectedCell(null); }} aria-pressed={part === "2"} className={`rounded-full px-4 py-2 text-sm font-black ${part === "2" ? "bg-white text-[var(--teal)]" : "bg-white/15 border border-white/40 text-white hover:bg-white/25"}`}>Part 2 — Competency</button>
         </div>
         <div className="ml-2 hidden h-6 w-px bg-[var(--line)] sm:block" />
-        <nav className="no-scrollbar flex flex-nowrap gap-1 overflow-x-auto sm:flex-wrap sm:overflow-visible">
+        {!isAuditor && <nav className="no-scrollbar flex flex-nowrap gap-1 overflow-x-auto sm:flex-wrap sm:overflow-visible">
           {tabs.map(t => (
             <button key={t} onClick={() => setTab(t)} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-bold ${tab === t ? "bg-white text-[var(--teal)]" : "bg-white/15 border border-white/40 text-white hover:bg-white/25"}`}>{t}</button>
           ))}
-        </nav>
+        </nav>}
       </div>
     </div>
   );
@@ -1608,7 +1610,7 @@ export default function App() {
                   <div><label className="text-sm font-bold">Plan<select value={planId} onChange={e => setPlanId(e.target.value)} className="mt-1 w-full" style={{ minHeight: 44 }}><option value="">No plan for this topic</option>{plans.filter(p => p.topic === topic).map(p => <option key={p.id} value={p.id}>{p.year} · {p.frequency || "Monthly"} · {(p.periods || []).length} blocks{p.active ? " · Active" : ""}</option>)}</select></label></div>
                   <div className="flex flex-wrap items-end gap-2">
                     
-                    <div className="flex gap-2"><button onClick={exportCSV} disabled={!activePlan} className="rounded-lg bg-[var(--blue)] px-3 py-2 text-sm font-bold text-white disabled:opacity-50"><Download className="mr-1 inline" size={16} />CSV</button></div>
+                    <div className="flex gap-2"><button style={{display: isAuditor ? "none" : undefined}} data-export="1" onClick={exportCSV} disabled={!activePlan} className="rounded-lg bg-[var(--blue)] px-3 py-2 text-sm font-bold text-white disabled:opacity-50"><Download className="mr-1 inline" size={16} />CSV</button></div>
                   </div>
                 </div>
                 {!activePlan && <div className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">No plan yet for <strong>{topic}</strong>. {isAdmin ? "Create one in Plans." : "Ask Admin to create a plan."}</div>}
@@ -1617,8 +1619,8 @@ export default function App() {
               {tab === "Dashboard" && <div>
                 <div className="mt-4 flex flex-wrap gap-3">
                   {isAdmin ? <>
-                    <button onClick={exportPart1StatsExcel} className="flex items-center gap-2 rounded-xl bg-[var(--teal)] px-6 py-3 text-sm font-black text-white shadow-md"><Download size={18} />Export Part 1 Statistics Excel</button>
-                  </> : <button onClick={exportPart1StatsExcel} className="flex items-center gap-2 rounded-xl bg-[var(--teal)] px-6 py-3 text-sm font-black text-white shadow-md"><Download size={18} />Export My Statistics Excel</button>}
+                    <button style={{display: isAuditor ? "none" : undefined}} data-export="1" onClick={exportPart1StatsExcel} className="flex items-center gap-2 rounded-xl bg-[var(--teal)] px-6 py-3 text-sm font-black text-white shadow-md"><Download size={18} />Export Part 1 Statistics Excel</button>
+                  </> : <button style={{display: isAuditor ? "none" : undefined}} data-export="1" onClick={exportPart1StatsExcel} className="flex items-center gap-2 rounded-xl bg-[var(--teal)] px-6 py-3 text-sm font-black text-white shadow-md"><Download size={18} />Export My Statistics Excel</button>}
                   <span className="self-center text-xs text-[var(--muted)]">{dbLabel} • Asia/Muscat • real .xlsx</span>
                 </div>
                 <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -1632,9 +1634,18 @@ export default function App() {
                 <div className="mb-3 flex flex-wrap gap-4 text-sm"><span><strong>{topic}</strong> · {activePlan ? `${activePlan.year} · ${activePlan.frequency || "Monthly"} · ${(activePlan.periods || []).length} blocks` : "No plan"}</span><span>Completion <strong>{gridStats.completion.toFixed(1)}%</strong></span><span>Audits <strong>{gridStats.count}</strong></span><span>Average <strong>{gridStats.avg ? gridStats.avg.toFixed(2) + "%" : "—"}</strong></span><span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-800">{dbLabel}</span></div>
                 {!activePlan ? <p className="text-sm text-[var(--muted)]">Select or create a plan to see the grid.</p> : <>
 
-                  <div className="mb-2 flex flex-wrap items-end gap-2">
-                    <label className="text-sm font-bold">Wilayat<select value={user?.role === "Wilayat" ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.role === "Wilayat"} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}><option value="All">All Wilayat</option>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
-                    <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}><option value="All">All Institutions</option>{part1InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
+                  {isAuditor && (
+                  <div className="mb-4 rounded-xl border-2 border-teal-200 bg-teal-50 p-4">
+                    <h3 className="font-black text-teal-900">Auditor — Follow Steps</h3>
+                    <p className="text-sm font-bold mt-1">1. Part {part} &nbsp; 2. {part === "1" ? "Topic" : "Category"}: {part === "1" ? topic : category} &nbsp; 3. Active Plan</p>
+                    <div className="mt-2 flex flex-wrap gap-2 items-center"><span className="font-bold">4. Select Wilayat *</span><select value={wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter(""); }} className="rounded-lg border px-3 py-2 font-bold" style={{minHeight:44}}><option value="">-- Select Wilayat --</option>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></div>
+                    <div className="mt-2 flex flex-wrap gap-2 items-center"><span className="font-bold">5. Select Institution *</span><select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="rounded-lg border px-3 py-2 font-bold" style={{minHeight:44}} disabled={!wilayatFilter}><option value="">-- Select Institution --</option>{part1InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></div>
+                    {(!wilayatFilter || !institutionFilter) && <p className="mt-2 rounded-lg bg-amber-100 px-3 py-2 text-sm font-bold text-amber-800">Grid appears automatically after Wilayat → Institution. No need to click Audit Grid icon.</p>}
+                  </div>
+                )}
+                <div className="mb-2 flex flex-wrap items-end gap-2">
+                    <label className="text-sm font-bold">Wilayat<select value={user?.role === "Wilayat" ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.role === "Wilayat"} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}>{!isAuditor && <option value="All">All Wilayat</option>}{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
+                    <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}>{!isAuditor && <option value="All">All Institutions</option>}{part1InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
                     <label className="text-sm font-bold">Search<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search institution…" className="mt-1 w-full sm:w-[200px]" style={{ minHeight: 44 }} /></label>
                     {(wilayatFilter !== "All" || institutionFilter !== "All" || search) && <button type="button" onClick={() => { setWilayatFilter("All"); setInstitutionFilter("All"); setSearch(""); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ minHeight: 44 }}>Clear filters</button>}
                   </div>
@@ -1673,8 +1684,8 @@ export default function App() {
 
               {tab === "Comments" && <section className="card p-4"><h2 className="flex items-center gap-2 font-extrabold"><MessageSquare size={18} /> Comments — {topic}</h2><p className="mt-1 text-sm text-[var(--muted)]">{dbLabel} {isAdmin ? "· Master/Admin sees all Wilayats" : `· Only ${user?.wilayat} comments`}</p>
                 <div className="mb-3 flex flex-wrap items-end gap-2">
-                  <label className="text-sm font-bold">Wilayat<select value={user?.role === "Wilayat" ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.role === "Wilayat"} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}><option value="All">All Wilayat</option>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
-                  <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}><option value="All">All Institutions</option>{part1InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
+                  <label className="text-sm font-bold">Wilayat<select value={user?.role === "Wilayat" ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.role === "Wilayat"} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}>{!isAuditor && <option value="All">All Wilayat</option>}{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
+                  <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}>{!isAuditor && <option value="All">All Institutions</option>}{part1InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
                   <label className="text-sm font-bold">Search<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search institution…" className="mt-1 w-full sm:w-[200px]" style={{ minHeight: 44 }} /></label>
                   {(wilayatFilter !== "All" || institutionFilter !== "All" || search) && <button type="button" onClick={() => { setWilayatFilter("All"); setInstitutionFilter("All"); setSearch(""); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ minHeight: 44 }}>Clear filters</button>}
                 </div>
@@ -1689,15 +1700,15 @@ export default function App() {
                   <div><label className="text-sm font-bold">Plan<select value={compPlanId} onChange={e => setCompPlanId(e.target.value)} className="mt-1 w-full" style={{ minHeight: 44 }}><option value="">No plan for this category</option>{compPlans.filter(p => p.category === category).map(p => <option key={p.id} value={p.id}>{p.year} · {p.frequency || "Monthly"} · {(p.periods || []).length} blocks{p.active ? " · Active" : ""}</option>)}</select></label></div>
                   <div className="flex flex-wrap items-end gap-2">
                     
-                    <button onClick={exportCSV} disabled={!activeCompPlan} className="rounded-lg bg-[var(--blue)] px-3 py-2 text-sm font-bold text-white disabled:opacity-50"><Download className="mr-1 inline" size={16} />CSV</button>
+                    <button style={{display: isAuditor ? "none" : undefined}} data-export="1" onClick={exportCSV} disabled={!activeCompPlan} className="rounded-lg bg-[var(--blue)] px-3 py-2 text-sm font-bold text-white disabled:opacity-50"><Download className="mr-1 inline" size={16} />CSV</button>
                   </div>
                 </div>
               </section>
 
               {tab === "Dashboard" && <div>
                 <div className="mt-4 flex flex-wrap gap-3">
-                  <button onClick={exportPart2StatsExcel} className="flex items-center gap-2 rounded-xl bg-[var(--teal)] px-6 py-3 text-sm font-black text-white shadow-md"><Download size={18} />Export Part 2 Statistics Excel</button>
-                  <button onClick={exportCompPlanWord} className="flex items-center gap-2 rounded-xl bg-[var(--blue)] px-6 py-3 text-sm font-black text-white shadow-md"><Download size={18} />Export Competency Plan to Word</button>
+                  <button style={{display: isAuditor ? "none" : undefined}} data-export="1" onClick={exportPart2StatsExcel} className="flex items-center gap-2 rounded-xl bg-[var(--teal)] px-6 py-3 text-sm font-black text-white shadow-md"><Download size={18} />Export Part 2 Statistics Excel</button>
+                  <button style={{display: isAuditor ? "none" : undefined}} data-export="1" onClick={exportCompPlanWord} className="flex items-center gap-2 rounded-xl bg-[var(--blue)] px-6 py-3 text-sm font-black text-white shadow-md"><Download size={18} />Export Competency Plan to Word</button>
                   <span className="self-center text-xs text-[var(--muted)]">{dbLabel} • real .xlsx</span>
                 </div>
                 <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -1710,9 +1721,18 @@ export default function App() {
               {tab === "Audit Grid" && <section className="card p-3 sm:p-4">
                 <div className="mb-3 flex flex-wrap gap-4 text-sm"><span><strong>{category}</strong> · {activeCompPlan ? `${activeCompPlan.year} · Monthly · ${getBlocks(activeCompPlan).length} blocks` : "No plan"}</span><span>Completion <strong>{compGridStats.completion.toFixed(1)}%</strong></span><span>Audits <strong>{compGridStats.count}</strong></span><span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-800">{dbLabel}</span></div>
                 {!activeCompPlan ? <p className="text-sm text-[var(--muted)]">Select or create a plan to see the grid.</p> : <>
-                  <div className="mb-2 flex flex-wrap items-end gap-2">
-                    <label className="text-sm font-bold">Wilayat<select value={user?.role === "Wilayat" ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.role === "Wilayat"} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}><option value="All">All Wilayat</option>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
-                    <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}><option value="All">All Institutions</option>{part2InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
+                  {isAuditor && (
+                  <div className="mb-4 rounded-xl border-2 border-teal-200 bg-teal-50 p-4">
+                    <h3 className="font-black text-teal-900">Auditor — Follow Steps</h3>
+                    <p className="text-sm font-bold mt-1">1. Part 2 &nbsp; 2. Category: {category} &nbsp; 3. Active Plan</p>
+                    <div className="mt-2 flex flex-wrap gap-2 items-center"><span className="font-bold">4. Select Wilayat *</span><select value={wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter(""); }} className="rounded-lg border px-3 py-2 font-bold" style={{minHeight:44}}><option value="">-- Select Wilayat --</option>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></div>
+                    <div className="mt-2 flex flex-wrap gap-2 items-center"><span className="font-bold">5. Select Institution *</span><select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="rounded-lg border px-3 py-2 font-bold" style={{minHeight:44}} disabled={!wilayatFilter}><option value="">-- Select Institution --</option>{part2InstitutionOptions.map((lbl: string) => <option key={lbl} value={lbl}>{lbl}</option>)}</select></div>
+                    {(!wilayatFilter || !institutionFilter) && <p className="mt-2 rounded-lg bg-amber-100 px-3 py-2 text-sm font-bold text-amber-800">Grid appears automatically after Wilayat → Institution. No need to click Audit Grid icon.</p>}
+                  </div>
+                )}
+                <div className="mb-2 flex flex-wrap items-end gap-2">
+                    <label className="text-sm font-bold">Wilayat<select value={user?.role === "Wilayat" ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.role === "Wilayat"} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}>{!isAuditor && <option value="All">All Wilayat</option>}{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
+                    <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}>{!isAuditor && <option value="All">All Institutions</option>}{part2InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
                     <label className="text-sm font-bold">Search<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search institution…" className="mt-1 w-full sm:w-[200px]" style={{ minHeight: 44 }} /></label>
                     {(wilayatFilter !== "All" || institutionFilter !== "All" || search) && <button type="button" onClick={() => { setWilayatFilter("All"); setInstitutionFilter("All"); setSearch(""); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ minHeight: 44 }}>Clear filters</button>}
                   </div>
@@ -1747,8 +1767,8 @@ export default function App() {
 
               {tab === "Comments" && <section className="card p-4"><h2 className="flex items-center gap-2 font-extrabold"><MessageSquare size={18} /> Comments — {category}</h2><p className="mt-1 text-sm text-[var(--muted)]">{dbLabel} {isAdmin ? "· Master/Admin sees all Wilayats" : `· Only ${user?.wilayat} comments`}</p>
                 <div className="mb-3 flex flex-wrap items-end gap-2">
-                  <label className="text-sm font-bold">Wilayat<select value={user?.role === "Wilayat" ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.role === "Wilayat"} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}><option value="All">All Wilayat</option>{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
-                  <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}><option value="All">All Institutions</option>{part2InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
+                  <label className="text-sm font-bold">Wilayat<select value={user?.role === "Wilayat" ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.role === "Wilayat"} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}>{!isAuditor && <option value="All">All Wilayat</option>}{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
+                  <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}>{!isAuditor && <option value="All">All Institutions</option>}{part2InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
                   <label className="text-sm font-bold">Search<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search institution…" className="mt-1 w-full sm:w-[200px]" style={{ minHeight: 44 }} /></label>
                   {(wilayatFilter !== "All" || institutionFilter !== "All" || search) && <button type="button" onClick={() => { setWilayatFilter("All"); setInstitutionFilter("All"); setSearch(""); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ minHeight: 44 }}>Clear filters</button>}
                 </div>

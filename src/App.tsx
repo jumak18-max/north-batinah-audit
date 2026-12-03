@@ -913,6 +913,7 @@ export default function App() {
 
   function openCell(v: { wilayat: string; institution: string }, period: string, partOverride?: string, catOverride?: string) {
     if (!user) return;
+    if (user.role === "Auditor") { const _ex = partOverride === "2" ? findCompScore(v.wilayat, v.institution, period) : findScore(v.wilayat, v.institution, period); if (_ex) { setLiveToast("Already submitted — this cell is locked."); return; } }
     if (partOverride === "2") {
       const _fIdx = MONTHS.indexOf(period);
       if (_fIdx >= 0 && activeCompPlan?.feedback?.[_fIdx]) { setLiveToast("This month is Obtaining Feedback — it cannot receive a score."); return; }
@@ -1643,7 +1644,7 @@ export default function App() {
                     {(!wilayatFilter || !institutionFilter) && <p className="mt-2 rounded-lg bg-amber-100 px-3 py-2 text-sm font-bold text-amber-800">Grid appears automatically after Wilayat → Institution. No need to click Audit Grid icon.</p>}
                   </div>
                 )}
-                <div className="mb-2 flex flex-wrap items-end gap-2">
+                <div style={{display: isAuditor ? "none" : undefined}} className="mb-2 flex flex-wrap items-end gap-2">
                     <label className="text-sm font-bold">Wilayat<select value={user?.role === "Wilayat" ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.role === "Wilayat"} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}>{!isAuditor && <option value="All">All Wilayat</option>}{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
                     <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}>{!isAuditor && <option value="All">All Institutions</option>}{part1InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
                     <label className="text-sm font-bold">Search<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search institution…" className="mt-1 w-full sm:w-[200px]" style={{ minHeight: 44 }} /></label>
@@ -1664,12 +1665,13 @@ export default function App() {
                               return <td key={period} className={isEditingCell ? "editing-cell" : ""} style={{ ...(s ? scoreColor(s.score) : {}), position: "relative", minWidth: 64, textAlign: "center", padding: 0 }}>
                                 <button
                                   type="button"
-                                  onClick={() => openCell(v, period)}
+                                  disabled={isAuditor && !!s}
+                                  onClick={() => { if (isAuditor && s) return; openCell(v, period); }}
                                   className={`cellBtn`}
-                                  style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: 44, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "inherit", fontWeight: 800, padding: "8px 4px" }}
-                                  aria-label={`Edit ${labelFor(v.wilayat, v.institution)} ${period} score ${s?.score || "empty"}`}
+                                  style={{ touchAction: 'manipulation', cursor: (isAuditor && s) ? 'default' : 'pointer', minHeight: 44, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "inherit", fontWeight: 800, padding: "8px 4px", opacity: 1 }}
+                                  aria-label={isAuditor && s ? `Submitted ${labelFor(v.wilayat, v.institution)} ${period}` : `Edit ${labelFor(v.wilayat, v.institution)} ${period} score ${s?.score || "empty"}`}
                                 >
-                                  {s ? s.score : "—"}
+                                  {isAuditor && s ? "submitted" : s ? s.score : "—"}
                                 </button>
                               </td>;
                             })}
@@ -1730,7 +1732,7 @@ export default function App() {
                     {(!wilayatFilter || !institutionFilter) && <p className="mt-2 rounded-lg bg-amber-100 px-3 py-2 text-sm font-bold text-amber-800">Grid appears automatically after Wilayat → Institution. No need to click Audit Grid icon.</p>}
                   </div>
                 )}
-                <div className="mb-2 flex flex-wrap items-end gap-2">
+                <div style={{display: isAuditor ? "none" : undefined}} className="mb-2 flex flex-wrap items-end gap-2">
                     <label className="text-sm font-bold">Wilayat<select value={user?.role === "Wilayat" ? user.wilayat : wilayatFilter} onChange={e => { setWilayatFilter(e.target.value); setInstitutionFilter("All"); }} disabled={user?.role === "Wilayat"} className="mt-1 w-full sm:w-[180px]" style={{ minHeight: 44 }}>{!isAuditor && <option value="All">All Wilayat</option>}{WILAYAT_ORDER.map(w => <option key={w} value={w}>{w}</option>)}</select></label>
                     <label className="text-sm font-bold">Institution<select value={institutionFilter} onChange={e => setInstitutionFilter(e.target.value)} className="mt-1 w-full sm:w-[240px]" style={{ minHeight: 44 }}>{!isAuditor && <option value="All">All Institutions</option>}{part2InstitutionOptions.map(lbl => <option key={lbl} value={lbl}>{lbl}</option>)}</select></label>
                     <label className="text-sm font-bold">Search<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search institution…" className="mt-1 w-full sm:w-[200px]" style={{ minHeight: 44 }} /></label>
@@ -1752,8 +1754,8 @@ export default function App() {
                               const period = MONTHS[h.start];
                               const isEditingCell = selectedCell && selectedCell.wilayat === v.wilayat && selectedCell.institution === v.institution && selectedCell.period === period;
                               return <td key={h.start} className={isEditingCell ? "editing-cell" : ""} style={{ ...(s ? scoreColor(s.score) : {}), position: "relative", textAlign: "center", padding: 0 }} colSpan={h.end - h.start + 1}>
-                                <button type="button" onClick={() => openCell(v, period, "2", category)} className={`cellBtn`} style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: 44, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "inherit", fontWeight: 800, padding: "8px 4px" }} aria-label={`Edit ${labelFor(v.wilayat, v.institution)} ${headerBlockLabel(h)} ${s?.score || "empty"}`}>
-                                  {s ? s.score : "—"}
+                                <button type="button" disabled={isAuditor && !!s} onClick={() => { if (isAuditor && s) return; openCell(v, period, "2", category); }} className={`cellBtn`} style={{ touchAction: 'manipulation', cursor: (isAuditor && s) ? 'default' : 'pointer', minHeight: 44, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "inherit", fontWeight: 800, padding: "8px 4px", opacity: 1 }} aria-label={isAuditor && s ? `Submitted ${labelFor(v.wilayat, v.institution)} ${headerBlockLabel(h)}` : `Edit ${labelFor(v.wilayat, v.institution)} ${headerBlockLabel(h)} ${s?.score || "empty"}`}>
+                                  {isAuditor && s ? "submitted" : s ? s.score : "—"}
                                 </button>
                               </td>;
                             })}

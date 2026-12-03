@@ -1538,12 +1538,9 @@ export default function App() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-xl font-black"><BarChart3 size={20} /> Main Dashboard</h2>
-          <p className="mt-1 text-sm text-[var(--muted)]">All statistics — Part 1 Documentation &amp; Part 2 Competency. {isAuditor ? "Read-only statistics." : "Use the buttons below to jump to an Audit Grid."}</p>
+          <p className="mt-1 text-sm text-[var(--muted)]">All statistics — Part 1 Documentation &amp; Part 2 Competency.{isAuditor ? " Read-only statistics." : ""}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => { setPart("1"); setTab("Audit Grid"); }} className="rounded-full bg-[var(--teal)] px-4 py-2 text-sm font-black text-white">Part 1 — Audit Grid</button>
-          <button type="button" onClick={() => { setPart("2"); setTab("Audit Grid"); }} className="rounded-full bg-[var(--blue)] px-4 py-2 text-sm font-black text-white">Part 2 — Audit Grid</button>
-        </div>
+
       </div>
 
       {/* ---------- PART 1 ---------- */}
@@ -1580,6 +1577,8 @@ export default function App() {
 
   return (
     <div data-safe-area-inset-root style={{ boxSizing: "border-box", paddingTop: "var(--safe-area-inset-top)", minHeight: "100vh", background: "var(--bg)" }} className="overflow-x-clip">
+      {/* Global button shape — Export-button look everywhere: 12px corners, Arial regular, slimmer height */}
+      <style>{`button{font-family:Arial,Helvetica,sans-serif !important;font-weight:400 !important;border-radius:12px !important;padding-top:6px !important;padding-bottom:6px !important;min-height:0 !important;line-height:1.35 !important;} button b,button strong{font-weight:400 !important;}`}</style>
       {!user ? (
         <div className="mx-auto max-w-6xl px-3 py-6 sm:px-6">
           <div className="mb-5 flex flex-col items-center text-center">

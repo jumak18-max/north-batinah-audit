@@ -17,6 +17,8 @@ const DEFAULT_USERS: User[] = [
   { username: "suwaiq", password: "suwaiq123", role: "Wilayat", wilayat: "Suwaiq", label: "Suwaiq" },
   { username: "shinas", password: "shinas123", role: "Wilayat", wilayat: "Shinas", label: "Shinas" },
   { username: "liwa", password: "liwa123", role: "Wilayat", wilayat: "Liwa", label: "Liwa" },
+  { username: "auditor", password: "auditor123", role: "Auditor", wilayat: "All Wilayats", label: "Auditor" },
+  { username: "saham_auditor", password: "saham123", role: "Auditor", wilayat: "Saham", label: "Saham Auditor" },
 ];
 const WILAYAT_ORDER = ["Suhar", "Saham", "Suwaiq", "Khaboorah", "Shinas", "Liwa"];
 const INSTITUTIONS: Record<string, string[]> = {

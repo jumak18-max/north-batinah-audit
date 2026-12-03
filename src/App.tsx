@@ -1481,12 +1481,12 @@ export default function App() {
           </div>
         </div>
         <div className="hidden shrink-0 items-center gap-2 sm:flex">
-          <span className="rounded-full bg-white/20 px-2.5 py-1 text-xs font-bold">{user?.wilayat}</span>
-          <button type="button" onClick={() => setShowHelp(true)} className="rounded-full bg-white/15 px-3 py-1.5 text-sm font-bold hover:bg-white/25">Guide</button>
+          
+          
           <button type="button" onClick={logout} className="rounded-full bg-white px-3 py-1.5 text-sm font-bold text-[var(--teal)] hover:bg-white/90"><LogOut className="mr-1 inline" size={14} />Logout</button>
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:hidden">
-          <button type="button" onClick={() => setShowHelp(true)} aria-label="Guide" className="rounded-full bg-white/15 p-2"><HelpCircle size={18} /></button>
+          
           <button type="button" onClick={logout} aria-label="Logout" className="rounded-full bg-white p-2 text-[var(--teal)]"><LogOut size={18} /></button>
         </div>
       </div>

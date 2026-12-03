@@ -410,15 +410,12 @@ export default function App() {
   const [mobileMonthIdx, setMobileMonthIdx] = useState(() => new Date().getMonth());
   const gridRef = React.useRef<HTMLDivElement | null>(null);
 
-  const GUIDE_TEXT = `Wilayat Quick Guide — How to Enter Scores on Your Phone
-1. Open shared link, log in with Wilayat account (e.g. suhar / suhar123)
+  const GUIDE_TEXT = `Quick Guide — How to Enter Scores
+1. log in with your account (username / password)
 2. Choose Part 1 or Part 2 at top
-3. Choose Year and Topic/Category
-4. In Audit Grid, swipe sideways to see months. Turn ON Single month view for easiest entry.
-5. Tap a cell (e.g. Saham Hospital • Jan) -> bottom sheet opens: enter Score (0-100 or NA), Your Name mandatory, Comment optional, Save.
-6. To edit, tap same cell again.
-7. Tap Refresh at top to see latest scores from other Wilayats.
-8. Check Dashboard for completion %.`;
+3. Choose Year then Topic or Category
+4. From dropdown list select Wilayat then Select Institution.
+5. Tap a cell (e.g. Saham Hospital • Jan) -> Score Card opens: enter Score (0-100 or NA), Your Name, & Comment [all fields are mandatory], Save audit.`;
 
   useEffect(() => {
     const onResize = () => setViewportWidth(window.innerWidth);
@@ -1609,14 +1606,13 @@ export default function App() {
           <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
             <div className="grid md:grid-cols-2">
               <div className="flex flex-col bg-[var(--teal)] p-6 text-white sm:p-8">
-                <p className="mt-4 max-w-md text-white/90">Submit audit results by plan, keep comments with every score, and see completion and averages update as Wilayats enter their work.</p>
-                <div className="mt-8 grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-xl bg-white/15 p-3"><div className="text-2xl font-black">{part1Total}</div><div className="text-xs">Institutions</div></div>
+                <p className="mt-4 max-w-md text-white/90">The Nursing Audit System is a centralized quality assurance platform built for the Nursing Service Department to create and schedule audit plans across health institutions in NBG, It enables auditors to directly submit standardized audit scores, monitors real-time progress against scheduled plans, and tracks institutional compliance with clinical standards.</p>
+                <div className="mt-8 grid grid-cols-2 gap-2 text-center">
                   <div className="rounded-xl bg-white/15 p-3"><div className="text-2xl font-black">6</div><div className="text-xs">Wilayats</div></div>
-                  <div className="rounded-xl bg-white/15 p-3"><div className="text-2xl font-black">4</div><div className="text-xs">Topics</div></div>
+                  <div className="rounded-xl bg-white/15 p-3"><div className="text-2xl font-black">{part1Total}</div><div className="text-xs">Institutions</div></div>
                 </div>
                 <div className="mt-6 text-sm text-white/85"><strong>Wilayats:</strong> {WILAYAT_ORDER.map(w => `${w} (${(effPart1[w] || []).length})`).join(" · ")}</div>
-                <div className="mt-4 rounded-xl bg-white/10 p-3 text-sm"><strong>Part 2 — Competency Procedures:</strong> General Nursing, Renal Medicine Center, Labour Rooms. Same logins, separate plans and scores.</div>
+                <div className="mt-4 rounded-xl bg-white/10 p-3 text-sm space-y-2"><p><strong>Part 1 — Documentation topics:</strong> Crash Cart, Narcotics &amp; Psychotropics, Escorting Patients and Death</p><p><strong>Part 2 — Competency Procedures:</strong> General Nursing, Renal Medicine Centers and Labour Rooms.</p></div>
                 <p className="mt-auto pt-6 text-center text-sm font-bold text-white leading-relaxed">Brought to you by:<br />Juma Al Marzouqi [Saham Hospital]</p>
                 <p className="mt-3 text-center text-xs text-white/70">{isSupabaseConfigured ? "Live • Supabase • Shared Database" : "Local mode — add VITE_SUPABASE env to enable cross-PC sync"}</p>
               </div>
@@ -1634,6 +1630,12 @@ export default function App() {
                   {security.accessCodeEnabled && <label className="block text-sm font-bold">Directorate Access Code <span className="text-red-600">* Required</span><input type="password" value={accessCodeInput} onChange={e => setAccessCodeInput(e.target.value)} className="mt-1 w-full" placeholder="Directorate Access Code" autoComplete="off" /></label>}
                   {loginError && <p className="rounded-lg bg-[var(--red)] p-2 text-sm font-semibold">{loginError}</p>}
                   <button className="w-full rounded-lg bg-[var(--teal)] py-2.5 font-bold text-white">{security.locked ? "Master Unlock" : "Sign in"}</button>
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => setUsername("auditor")} className="flex-1 rounded-lg border border-[var(--line)] bg-white px-2 py-2 text-sm font-bold text-[var(--teal)]">Auditor</button>
+                    <button type="button" onClick={() => setUsername("admin")} className="flex-1 rounded-lg border border-[var(--line)] bg-white px-2 py-2 text-sm font-bold text-[var(--teal)]">Admin</button>
+                    <button type="button" onClick={() => setShowHelp(true)} className="flex-1 rounded-lg border border-[var(--line)] bg-white px-2 py-2 text-sm font-bold text-[var(--teal)]">Guide</button>
+                  </div>
+                  <p className="text-center text-xs text-[var(--muted)]">Auditor / Admin fill username only — type your password, then Sign in.</p>
                 </form>
                 {/* Demo login grid removed — browser was offering saved admin password and user requested removal */}
 
@@ -1685,7 +1687,7 @@ export default function App() {
               </section>
             )}
 
-            {tab === "Guide" && <section className="mx-auto max-w-[720px]"><div className="card p-4 sm:p-6"><h2 className="text-[clamp(1.4rem,5vw,1.9rem)] font-black leading-tight">Wilayat Quick Guide — How to Enter Scores on Your Phone</h2><p className="mt-2 text-[15px] text-[var(--muted)]">Simple steps for Wilayat users on a small phone.</p><div className="mt-5 space-y-5 text-[16px] leading-[1.5]"><div className="rounded-xl border bg-[var(--surface2)] p-4"><p className="font-black">Step 1: Open shared link</p><p className="mt-2">Open shared link on phone, log in with Wilayat account, e.g. suhar / suhar123. If no Refresh button, pull down to refresh.</p></div><div className="rounded-xl border p-4"><p className="font-black">Step 2: Choose Part</p><p>Choose Part 1 or Part 2 at top.</p></div><div className="rounded-xl border p-4"><p className="font-black">Step 3: Year and Topic/Category</p><p>Choose Year and Topic or Category — e.g. 2027 + Crash Cart.</p></div><div className="rounded-xl border p-4"><p className="font-black">Step 4: Audit Grid months</p><p>Swipe sideways to see months Jan-Dec. Turn ON Single month view for easiest entry.</p></div><div className="rounded-xl border p-4"><p className="font-black">Step 5: Tap a cell</p><p>Tap a cell, e.g. Saham Hospital • Jan. Bottom sheet opens: Score 0-100 or NA, Your Name mandatory, Comment optional, Save.</p></div><div className="rounded-xl border p-4"><p className="font-black">Step 6: Refresh</p><p>Tap Refresh at top to see latest scores from other Wilayats. Live status shows updated time. Supabase sync: Phone A saves → Phone B taps Refresh → sees score.</p></div></div><pre className="mt-4 whitespace-pre-wrap break-words text-[14px] bg-[var(--surface2)] p-3 rounded-xl">{GUIDE_TEXT}</pre></div></section>}
+            {tab === "Guide" && <section className="mx-auto max-w-[720px]"><div className="card p-4 sm:p-6"><h2 className="text-[clamp(1.4rem,5vw,1.9rem)] font-black leading-tight">Quick Guide — How to Enter Scores</h2><p className="mt-2 text-[15px] text-[var(--muted)]">Simple steps for entering audit scores.</p><div className="mt-5 space-y-5 text-[16px] leading-[1.5]"><div className="rounded-xl border bg-[var(--surface2)] p-4"><p className="font-black">Step 1: Log in</p><p className="mt-2">Log in with your account (username / password).</p></div><div className="rounded-xl border p-4"><p className="font-black">Step 2: Choose Part</p><p>Choose Part 1 or Part 2 at top.</p></div><div className="rounded-xl border p-4"><p className="font-black">Step 3: Year then Topic / Category</p><p>Choose Year then Topic or Category — e.g. 2027 + Crash Cart.</p></div><div className="rounded-xl border p-4"><p className="font-black">Step 4: Wilayat then Institution</p><p>From dropdown list select Wilayat then Select Institution.</p></div><div className="rounded-xl border p-4"><p className="font-black">Step 5: Tap a cell</p><p>Tap a cell, e.g. Saham Hospital • Jan. Score Card opens: enter Score (0-100 or NA), Your Name, &amp; Comment [all fields are mandatory], Save audit.</p></div></div><pre className="mt-4 whitespace-pre-wrap break-words text-[14px] bg-[var(--surface2)] p-3 rounded-xl">{GUIDE_TEXT}</pre></div></section>}
 
             {tab !== "Control Panel" && tab !== "Guide" && tab !== "Plans" && tab !== "Dashboard" && part === "1" && <>
               <section className="card mb-4 p-3 sm:p-4">
@@ -1971,7 +1973,7 @@ export default function App() {
           </main>
         </>
       )}
-      {showHelp && <div className="fixed inset-0 z-[9999] overflow-y-auto bg-black/50 pt-[max(1rem,var(--safe-area-inset-top))] pb-6"><div className="min-h-full flex items-center justify-center px-3"><div className="w-full max-w-xl rounded-2xl bg-[var(--surface)] p-5 shadow-2xl"><div className="flex justify-between"><h2 className="text-lg font-black">How to use — Monthly plans, blocks &amp; Feedback + Supabase sync</h2><button onClick={() => setShowHelp(false)} aria-label="Close help"><X /></button></div><ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed"><li><strong>Header fixed:</strong> Green bar is now compact h-16 desktop (~64px), ~72px mobile stacked, not half page. Logo + title + role on same line desktop, compact stacked mobile.</li><li><strong>Secondary bars:</strong> Refresh + Live status in white bar, Part toggle + tabs in light gray bar, both below green header. Desktop shows tabs horizontal.</li><li><strong>Dashboard:</strong> grid grid-cols-1 lg:grid-cols-3 gap-4 — summary cards side-by-side on desktop.</li><li><strong>Audit Grid:</strong> Table scrolls horizontally on mobile (overflow-auto) but shows full on desktop. Main content starts right after header.</li><li><strong>Supabase sync:</strong> All saves upsert only the changed row to the shared audit_data table. Refresh re-fetches from the shared database and merges it — it never reloads the page and never logs you out.</li><li><strong>Mobile tap fix preserved:</strong> cell buttons with touch-action manipulation, fixed z-index 9999 dialog.</li></ol><button onClick={() => setShowHelp(false)} className="mt-4 w-full rounded-lg bg-[var(--teal)] py-2.5 font-bold text-white">Got it</button></div></div></div>}
+      {showHelp && <div className="fixed inset-0 z-[9999] overflow-y-auto bg-black/50 pt-[max(1rem,var(--safe-area-inset-top))] pb-6"><div className="min-h-full flex items-center justify-center px-3"><div className="w-full max-w-xl rounded-2xl bg-[var(--surface)] p-5 shadow-2xl"><div className="flex justify-between"><h2 className="text-lg font-black">Quick Guide — How to Enter Scores</h2><button onClick={() => setShowHelp(false)} aria-label="Close help"><X /></button></div><pre className="mt-3 whitespace-pre-wrap break-words text-[14px] bg-[var(--surface2)] p-3 rounded-xl">{GUIDE_TEXT}</pre><button onClick={() => setShowHelp(false)} className="mt-4 w-full rounded-lg bg-[var(--teal)] py-2.5 font-bold text-white">Got it</button></div></div></div>}
     </div>
   );
 }

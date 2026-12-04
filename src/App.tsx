@@ -281,13 +281,8 @@ const DEFAULT_COMP_PLANS: CompPlan[] = [
   { id: "default-comp-General Nursing", category: "General Nursing", year: 2027, frequency: "Monthly", periods: [...MONTHS], procedures: ["Breast Examination", "Breast Examination", "Nebulizer Administration", "Nebulizer Administration", "O2 Administration", "O2 Administration", "Diabetic Dressing", "Diabetic Dressing", "ECG", "ECG", null, null], feedback: [false, false, false, false, false, false, false, false, false, false, true, true], active: true },
   { id: "default-comp-Renal Medicine Center", category: "Renal Medicine Center", year: 2027, frequency: "Monthly", periods: [...MONTHS], procedures: ["[RMC] Collection and Handling of Monthly Blood Investigation Samples", "[RMC] Collection and Handling of Monthly Blood Investigation Samples", "[RMC] Collection and Handling of Monthly Blood Investigation Samples", "[RMC] Collection of Post-Haemodialysis Urea Blood Sample", "[RMC] Collection of Post-Haemodialysis Urea Blood Sample", "[RMC] Collection of Post-Haemodialysis Urea Blood Sample", "[RMC] Administration of IV Medications During Hemodialysis", "[RMC] Administration of IV Medications During Hemodialysis", "[RMC] Heparin-Free Hemodialysis", "[RMC] Heparin-Free Hemodialysis", null, null], feedback: [false, false, false, false, false, false, false, false, false, false, true, true], active: true },
 ];
-const DEFAULT_SCORES: Score[] = [
-  { id: "default-score-1", planId: "default-plan-Crash Cart", wilayat: "Suhar", institution: "Suhar EHC", topic: "Crash Cart", year: 2027, period: "Jan", score: "95", comment: "Crash cart checklist complete.", auditorName: "Juma Al Marzouqi", auditedAt: "2026-11-22T03:42:00.000Z", history: [] },
-  { id: "default-score-2", planId: "default-plan-Crash Cart", wilayat: "Suhar", institution: "Suhar EHC", topic: "Crash Cart", year: 2027, period: "Feb", score: "98", comment: "Minor labelling fixed on site.", auditorName: "Juma Al Marzouqi", auditedAt: "2026-11-22T04:10:00.000Z", history: [] },
-];
-const DEFAULT_COMP_SCORES: CompScore[] = [
-  { id: "default-comp-score-1", planId: "default-comp-General Nursing", wilayat: "Khaboorah", institution: "Khaboorah EHC", category: "General Nursing", year: 2027, period: "Jan", procedure: "Neourological assessment", score: "92", comment: "Good technique.", auditorName: "Juma Al Marzouqi", auditedAt: "2026-11-22T03:42:00.000Z", history: [] },
-];
+const DEFAULT_SCORES: Score[] = [];
+const DEFAULT_COMP_SCORES: CompScore[] = [];
 
 async function api(action: string, args: any) {
   const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 8000);
